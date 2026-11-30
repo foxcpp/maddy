@@ -60,10 +60,11 @@ var strCiphersMap = map[string]uint16{
 }
 
 var strCurvesMap = map[string]tls.CurveID{
-	"p256":   tls.CurveP256,
-	"p384":   tls.CurveP384,
-	"p521":   tls.CurveP521,
-	"X25519": tls.X25519,
+	"p256":             tls.CurveP256,
+	"p384":             tls.CurveP384,
+	"p521":             tls.CurveP521,
+	"X25519":           tls.X25519,
+	"X25519MLKEM768": tls.X25519MLKEM768,
 }
 
 // TLSversionsDirective parses directive with arguments that specify
