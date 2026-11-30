@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/caddyserver/certmagic"
+	"github.com/mholt/acmez/v3/acme"
 	"github.com/foxcpp/maddy/framework/config"
 	modconfig "github.com/foxcpp/maddy/framework/config/module"
 	"github.com/foxcpp/maddy/framework/container"
@@ -53,6 +54,8 @@ func (l *Loader) Configure(inlineArgs []string, cfg *config.Map) error {
 		challenge      string
 		overrideDomain string
 		provider       certmagic.DNSProvider
+		eabKeyID       string
+		eabMACKey      string
 	)
 	cfg.Bool("debug", true, false, &l.log.Debug)
 	cfg.String("hostname", true, true, "", &hostname)
@@ -65,6 +68,10 @@ func (l *Loader) Configure(inlineArgs []string, cfg *config.Map) error {
 		certmagic.LetsEncryptStagingCA, &testCAPath)
 	cfg.String("email", false, false,
 		"", &email)
+	cfg.String("eab_key_id", false, false,
+		"", &eabKeyID)
+	cfg.String("eab_mac_key", false, false,
+		"", &eabMACKey)
 	cfg.String("override_domain", false, false,
 		"", &overrideDomain)
 	cfg.Bool("agreed", false, false, &agreed)
@@ -103,6 +110,18 @@ func (l *Loader) Configure(inlineArgs []string, cfg *config.Map) error {
 		Email:  email,
 		Agreed: agreed,
 	})
+
+	// External Account Binding (EAB) support, see RFC 8555 §7.3.4.
+	// Both eab_key_id and eab_mac_key must be provided together.
+	if (eabKeyID == "") != (eabMACKey == "") {
+		return fmt.Errorf("tls.loader.acme: eab_key_id and eab_mac_key must be set together")
+	}
+	if eabKeyID != "" {
+		issuer.ExternalAccount = &acme.EAB{
+			KeyID:  eabKeyID,
+			MACKey: eabMACKey,
+		}
+	}
 
 	switch challenge {
 	case "dns-01":
