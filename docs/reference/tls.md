@@ -103,7 +103,7 @@ Default: defined by Go version
 The elliptic curves that will be used in an ECDHE handshake, in preference
 order.
 
-Valid values: `p256`, `p384`, `p521`, `X25519`.
+Valid values: `p256`, `p384`, `p521`, `X25519`, `X25519MLKEM768`.
 
 ## Client
 
@@ -151,7 +151,7 @@ Default: defined by Go version
 The elliptic curves that will be used in an ECDHE handshake, in preference
 order.
 
-Valid values: `p256`, `p384`, `p521`, `X25519`.
+Valid values: `p256`, `p384`, `p521`, `X25519`, `X25519MLKEM768`.
 
 ---
 
