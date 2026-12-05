@@ -134,6 +134,26 @@ You still need to make keys readable for maddy, though:
 $ sudo setfacl -R -m u:maddy:rX /etc/letsencrypt/{live,archive}
 ```
 
+### Caddy
+
+Caddy stores managed certificates in its data directory. The exact path depends
+on the configured CA, but the directory for a hostname contains `.crt` and `.key`
+files. Link those files into `/etc/maddy/certs/mx1.example.org`:
+
+```sh
+mkdir -p /etc/maddy/certs/mx1.example.org
+ln -s /path/to/caddy/certificates/mx1.example.org/mx1.example.org.crt \
+  /etc/maddy/certs/mx1.example.org/fullchain.pem
+ln -s /path/to/caddy/certificates/mx1.example.org/mx1.example.org.key \
+  /etc/maddy/certs/mx1.example.org/privkey.pem
+```
+
+Use symlinks rather than hard links: Caddy replaces certificate files when it
+renews them, so a hard link can continue to point at the old certificate. Maddy
+must be able to read the key and traverse every directory in the symlink target
+path. `namei -l /path/to/caddy/certificates/mx1.example.org/mx1.example.org.key`
+can be used to check those permissions.
+
 ### ACME.sh
 
 If you use acme.sh to manage your certificates, you could simply run:
