@@ -20,6 +20,7 @@ incomplete implementation.
 check.milter {
 	endpoint <endpoint>
 	fail_open false
+	connect_timeout 10s
 	tls_client { ... }
 }
 
@@ -49,6 +50,14 @@ Default: `false`
 
 Toggles behavior on milter I/O errors. If false ("fail closed") - message is
 rejected with temporary error code. If true ("fail open") - check is skipped.
+
+---
+
+### connect_timeout _duration_
+Default: `10s`
+
+Timeout for establishing the connection to the milter, including the TLS
+handshake for `tls://` endpoints.
 
 ---
 

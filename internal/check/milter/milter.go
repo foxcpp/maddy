@@ -75,10 +75,14 @@ func (c *Check) Configure(inlineArgs []string, cfg *config.Map) error {
 		return fmt.Errorf("%s: unexpected amount of arguments, want 1 or 0", modName)
 	}
 
-	var tlsConfig *tls.Config
+	var (
+		tlsConfig      *tls.Config
+		connectTimeout time.Duration
+	)
 
 	cfg.String("endpoint", false, false, c.milterUrl, &c.milterUrl)
 	cfg.Bool("fail_open", false, false, &c.failOpen)
+	cfg.Duration("connect_timeout", false, false, 10*time.Second, &connectTimeout)
 	cfg.Custom("tls_client", true, false, func() (interface{}, error) {
 		return &tls.Config{}, nil
 	}, tls2.TLSClientBlock, &tlsConfig)
@@ -101,7 +105,7 @@ func (c *Check) Configure(inlineArgs []string, cfg *config.Map) error {
 		return fmt.Errorf("%s: scheme unsupported: %v", modName, endp.Scheme)
 	}
 	netDialer := &net.Dialer{
-		Timeout: 10 * time.Second,
+		Timeout: connectTimeout,
 	}
 	var dialer milter.Dialer = netDialer
 	if endp.IsTLS() {
