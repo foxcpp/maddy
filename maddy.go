@@ -449,6 +449,9 @@ func moduleMain(configPath string) error {
 	// synchronize integration tests startup. Also do that before moduleStart
 	// to ensure clean shutdown in case signal arrives during moduleStart.
 	sig := listenSignals()
+	// Unregistered here, not in handleSignals: the loop below re-enters
+	// handleSignals after every reload, and the handler has to survive that.
+	defer stopSignals(sig)
 
 	if err := moduleStart(c); err != nil {
 		return err
