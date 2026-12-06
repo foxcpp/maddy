@@ -234,8 +234,10 @@ func TestRateLimiterForgetsQuietKeys(t *testing.T) {
 
 func TestRateLimiterWindow(t *testing.T) {
 	r := newRateLimiter(2, 50*time.Millisecond)
-	if !r.Allow("1.2.3.4") || !r.Allow("1.2.3.4") {
-		t.Fatal("first two attempts must pass")
+	for i := 1; i <= 2; i++ {
+		if !r.Allow("1.2.3.4") {
+			t.Fatalf("attempt %d of the limit of 2 must pass", i)
+		}
 	}
 	if r.Allow("1.2.3.4") {
 		t.Fatal("third attempt must be limited")
