@@ -60,6 +60,24 @@ func remoteIP(r *http.Request) string {
 	return host
 }
 
+// peerAddr is the net.Addr form of the same peer for module.AuthContext.
+// r.RemoteAddr is "host:port" for a tcp:// listener and the (abstract) socket
+// path for a unix:// one, where there is no address to report; nil is the
+// answer the auth modules already handle, dovecot_sasl and auth.tls both check
+// it before use.
+func peerAddr(r *http.Request) net.Addr {
+	host, port, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return nil
+	}
+	p, _ := strconv.Atoi(port)
+	return &net.TCPAddr{IP: ip, Port: p}
+}
+
 // truncForLog bounds an attacker-supplied string in a log line to 256 bytes,
 // the login body is capped at 8 KiB and the failure line is writable by one
 // unauthenticated POST. The cut walks back to a UTF-8 rune boundary so the
@@ -93,7 +111,14 @@ func (e *Endpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := e.creds.AuthPlain(req.Username, req.Password)
+	// Service "api" is what an auth module sees as the authenticating service
+	// (dovecot_sasl forwards it to Dovecot); TLS stays nil because the endpoint
+	// rejects tls:// listeners, so a creds module that requires a TLS-verified
+	// peer (auth.tls) refuses API logins, which is the honest answer.
+	err := e.creds.AuthPlain(&module.AuthContext{
+		Service:    "api",
+		RemoteAddr: peerAddr(r),
+	}, req.Username, req.Password)
 	if err != nil {
 		if errors.Is(err, module.ErrUnknownCredentials) {
 			// pass_table answers "no such user" before it hashes anything, so

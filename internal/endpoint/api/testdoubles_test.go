@@ -48,7 +48,7 @@ func newFakeCreds() *fakeCreds {
 	return &fakeCreds{users: map[string]string{}}
 }
 
-func (f *fakeCreds) AuthPlain(username, password string) error {
+func (f *fakeCreds) AuthPlain(ctx *module.AuthContext, username, password string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {

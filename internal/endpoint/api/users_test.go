@@ -118,7 +118,7 @@ func TestUsersCreate(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("code %d: %s", rec.Code, rec.Body.String())
 	}
-	if err := e.creds.AuthPlain("dave@example.org", "pppppppppp"); err != nil {
+	if err := e.creds.AuthPlain(nil, "dave@example.org", "pppppppppp"); err != nil {
 		t.Fatal("credential not created:", err)
 	}
 	u, err := e.store.GetIMAPAcct("dave@example.org")
@@ -151,7 +151,7 @@ func TestUsersCreateNormalizesUsername(t *testing.T) {
 	if res.Username != "dave@example.org" {
 		t.Fatalf("must store the normalized address: %s", res.Username)
 	}
-	if err := e.creds.AuthPlain("dave@example.org", "pppppppppp"); err != nil {
+	if err := e.creds.AuthPlain(nil, "dave@example.org", "pppppppppp"); err != nil {
 		t.Fatal("credential created under the raw spelling:", err)
 	}
 
@@ -179,7 +179,7 @@ func TestUsersCreateAppendlimitNeedsStorage(t *testing.T) {
 			t.Fatalf("%s: code %d: %s", body, rec.Code, rec.Body.String())
 		}
 	}
-	if err := e.creds.AuthPlain("dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
+	if err := e.creds.AuthPlain(nil, "dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
 		t.Fatal("a refused create must not leave a credential")
 	}
 
@@ -222,7 +222,7 @@ func TestUsersCreateRollsBackCreds(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("code %d: %s", rec.Code, rec.Body.String())
 	}
-	if err := e.creds.AuthPlain("dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
+	if err := e.creds.AuthPlain(nil, "dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
 		t.Fatal("credential must be rolled back when the mailbox cannot be created")
 	}
 	if !strings.Contains(rec.Body.String(), `"partial":[]`) {
@@ -245,7 +245,7 @@ func TestUsersCreateRollsBackCleanly(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"partial":[]`) {
 		t.Fatalf("nothing may survive a failed storage create: %s", rec.Body.String())
 	}
-	if err := e.creds.AuthPlain("dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
+	if err := e.creds.AuthPlain(nil, "dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
 		t.Fatal("credential must not survive the rollback")
 	}
 	accts, err := fs.ListIMAPAccts()
@@ -314,7 +314,7 @@ func TestUsersCreateReportsStrandedCreds(t *testing.T) {
 		}
 	}
 	// ...and the credential is what is left behind.
-	if err := e.creds.AuthPlain("dave@example.org", "pppppppppp"); err != nil {
+	if err := e.creds.AuthPlain(nil, "dave@example.org", "pppppppppp"); err != nil {
 		t.Fatal("the stranded credential must still authenticate:", err)
 	}
 }
@@ -367,7 +367,7 @@ func TestUsersCreateStorageListFailure(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "failed to look up user") {
 		t.Fatalf("a failed storage listing must not read as 'no mailbox': %s", rec.Body.String())
 	}
-	if err := e.creds.AuthPlain("dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
+	if err := e.creds.AuthPlain(nil, "dave@example.org", "pppppppppp"); !errors.Is(err, module.ErrUnknownCredentials) {
 		t.Fatal("no credential may be created when the existence lookup fails")
 	}
 }
@@ -400,7 +400,7 @@ func TestUsersDeletePartial(t *testing.T) {
 	if !strings.Contains(body, `"creds"`) || !strings.Contains(body, `"storage"`) {
 		t.Fatalf("must report both stores: %s", body)
 	}
-	if err := e.creds.AuthPlain("bob@example.org", "hunter3hunter3"); !errors.Is(err, module.ErrUnknownCredentials) {
+	if err := e.creds.AuthPlain(nil, "bob@example.org", "hunter3hunter3"); !errors.Is(err, module.ErrUnknownCredentials) {
 		t.Fatal("credential must be deleted even though storage failed")
 	}
 }
@@ -413,7 +413,7 @@ func TestUserPassword(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code %d: %s", rec.Code, rec.Body.String())
 	}
-	if err := e.creds.AuthPlain("bob@example.org", "newnewnew"); err != nil {
+	if err := e.creds.AuthPlain(nil, "bob@example.org", "newnewnew"); err != nil {
 		t.Fatal("password not changed")
 	}
 
@@ -433,7 +433,7 @@ func TestUserPassword(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("missing user: code %d", rec.Code)
 	}
-	if err := e.creds.AuthPlain("ghost@example.org", "newnewnew"); err == nil {
+	if err := e.creds.AuthPlain(nil, "ghost@example.org", "newnewnew"); err == nil {
 		t.Fatal("password change created a credential for a nonexistent user")
 	}
 }

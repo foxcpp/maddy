@@ -225,3 +225,24 @@ func TestHealth(t *testing.T) {
 		t.Fatalf("body: %s", rec.Body.String())
 	}
 }
+
+func TestPeerAddr(t *testing.T) {
+	for _, tc := range []struct{ remoteAddr, want string }{
+		{"127.0.0.1:8081", "127.0.0.1:8081"},
+		{"[::1]:8081", "[::1]:8081"},
+		{"2001:db8::1:25", ""},       // no port to split, not a peer address
+		{"@/run/maddy/api.sock", ""}, // unix:// listener, nothing to report
+		{"", ""},                     // http.Server leaves it empty on unix
+		{"not-an-address:80:x", ""},  // SplitHostPort refuses it
+	} {
+		req := httptest.NewRequest("POST", "/api/v1/login", nil)
+		req.RemoteAddr = tc.remoteAddr
+		got := ""
+		if addr := peerAddr(req); addr != nil {
+			got = addr.String()
+		}
+		if got != tc.want {
+			t.Errorf("peerAddr(%q) = %q, want %q", tc.remoteAddr, got, tc.want)
+		}
+	}
+}

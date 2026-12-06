@@ -120,6 +120,13 @@ a valid token for an address that is no longer in `admins` is `403`.
 A login rate limit is applied to `/api/v1/login` only; every other route is
 gated by the token alone.
 
+The password check passes the `creds` module an authentication context with
+`Service` set to `api`, the peer address of the HTTP connection, and no TLS
+state, because the endpoint refuses `tls://` listeners. A credentials module
+that requires a TLS-verified peer (`auth.tls`) therefore rejects API logins; use
+a password-based module (`auth.pass_table`, `auth.shadow`, `auth.pam`,
+`auth.external`) behind this endpoint.
+
 ## Routes
 
 All paths are below `/api/v1`. Bodies are JSON, UTF-8, except the raw message
