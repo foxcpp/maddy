@@ -46,7 +46,7 @@ func TestSourceOnlyLimitDoesNotPanicWhenBucketSetIsFull(tt *testing.T) {
 	// rejected normally rather than panicking while cleaning up the absent IP
 	// limiter.
 	c.Writeln("MAIL FROM:<sender@source-overflow.test>")
-	c.ExpectPattern("554 *")
+	c.ExpectPattern("451 *")
 
 	// A process that survived the rejected message must still accept new SMTP
 	// connections.
