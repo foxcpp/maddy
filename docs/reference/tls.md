@@ -66,7 +66,7 @@ If legacy compatibility is required, you can re-enable legacy ciphers by explici
 listing them, for example:
 ```
 tls {
-  ciphers "ECDHE-RSA-WITH-AES128-GCM-SHA256 RSA-WITH-AES128-CBC-SHA"
+  ciphers ECDHE-RSA-WITH-AES128-GCM-SHA256 RSA-WITH-AES128-CBC-SHA
 }
 ```
 
