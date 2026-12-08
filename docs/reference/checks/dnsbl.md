@@ -1,7 +1,8 @@
 # DNSBL lookup
 
 The check.dnsbl module implements checking of source IP and hostnames against a set
-of DNS-based Blackhole lists (DNSBLs).
+of DNS-based Blackhole lists (DNSBLs). Loopback clients (`127.0.0.0/8` and
+`::1`) are skipped.
 
 Its configuration consists of module configuration directives and a set
 of blocks specifying lists to use and kind of lookups to perform on them.

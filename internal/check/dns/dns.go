@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package dns
 
 import (
+	"net"
 	"strings"
 
 	"github.com/foxcpp/maddy/framework/address"
@@ -32,6 +33,10 @@ import (
 func requireMatchingRDNS(ctx check.StatelessCheckContext) module.CheckResult {
 	if ctx.MsgMeta.Conn == nil {
 		ctx.Logger.Msg("locally-generated message, skipping")
+		return module.CheckResult{}
+	}
+	if tcpAddr, ok := ctx.MsgMeta.Conn.RemoteAddr.(*net.TCPAddr); ok && tcpAddr.IP.IsLoopback() {
+		ctx.Logger.Msg("loopback client, skipping rDNS check")
 		return module.CheckResult{}
 	}
 	if ctx.MsgMeta.Conn.RDNSName == nil {

@@ -373,6 +373,27 @@ func TestCheckIPWithResponseRules(t *testing.T) {
 	})
 }
 
+func TestCheckListsSkipsLoopbackClients(t *testing.T) {
+	mod := &DNSBL{
+		bls: []List{{
+			Zone:       "example.org",
+			ClientIPv4: true,
+			ClientIPv6: true,
+		}},
+		resolver:        &mockdns.Resolver{},
+		log:             testutils.Logger(t, "dnsbl"),
+		quarantineThres: 5,
+		rejectThres:     10,
+	}
+
+	for _, ip := range []net.IP{net.IPv4(127, 0, 0, 1), net.ParseIP("::1")} {
+		result := mod.checkLists(context.Background(), ip, "localhost", "")
+		if result.Reject || result.Quarantine || result.Reason != nil {
+			t.Errorf("loopback client %s: unexpected result: %+v", ip, result)
+		}
+	}
+}
+
 func TestCheckListsWithResponseRules(t *testing.T) {
 	test := func(zones map[string]mockdns.Zone, bls []List, ip net.IP, ehlo, mailFrom string, reject, quarantine bool) {
 		mod := &DNSBL{

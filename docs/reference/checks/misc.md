@@ -35,7 +35,8 @@ Check that source server IP does have a PTR record point to the domain
 specified in EHLO/HELO command.
 
 By default, quarantines messages coming from servers with mismatched or missing
-PTR record, use `fail_action` directive to change that.
+PTR record, use `fail_action` directive to change that. Loopback clients
+(`127.0.0.0/8` and `::1`) are skipped.
 
 ---
 
