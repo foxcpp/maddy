@@ -14,7 +14,7 @@ import (
 	"github.com/foxcpp/maddy/framework/module/modules"
 )
 
-const modName = "storage.blob.fs"
+const modName = "storage.v1.blob.fs"
 
 // FSStore struct represents directory on FS used to store blobs.
 type FSStore struct {

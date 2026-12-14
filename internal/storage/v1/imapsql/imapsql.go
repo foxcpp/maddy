@@ -134,14 +134,14 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 		return modconfig.ModuleFromNode("storage.blob", append([]string{"fs"}, node.Args...),
 			node, m.Globals, &blobStore)
 	})
-	cfg.Custom("msg_store", false, false, func() (interface{}, error) {
+	cfg.Custom("msg_store", false, false, func() (any, error) {
 		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", []string{"fs", "messages"},
+		err := modconfig.ModuleFromNode("storage.blob.v1", []string{"fs", "messages"},
 			config.Node{}, nil, &store)
 		return store, err
-	}, func(m *config.Map, node config.Node) (interface{}, error) {
+	}, func(m *config.Map, node config.Node) (any, error) {
 		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", node.Args,
+		err := modconfig.ModuleFromNode("storage.blob.v1", node.Args,
 			node, m.Globals, &store)
 		return store, err
 	}, &blobStore)

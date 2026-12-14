@@ -15,7 +15,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-const modName = "storage.blob.s3"
+const modName = "storage.v1.blob.s3"
 
 const (
 	credsTypeFileMinio = "file_minio"

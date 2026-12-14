@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/foxcpp/maddy/framework/module"
-	"github.com/foxcpp/maddy/internal/storage/blob"
+	"github.com/foxcpp/maddy/internal/storage/v1/blob"
 	"github.com/foxcpp/maddy/internal/testutils"
 	"github.com/stretchr/testify/require"
 )
