@@ -205,6 +205,15 @@ func (l *Logger) Write(s []byte) (int, error) {
 	return len(s), nil
 }
 
+// Close closes underlying output in Out.
+func (l *Logger) Close() error {
+	if l.Out == nil {
+		return nil
+	}
+
+	return l.Out.Close()
+}
+
 // DebugWriter returns a writer that will act like Logger.Write
 // but will use debug flag on messages. If Logger.Debug is false,
 // Write method of returned object will be no-op.
@@ -234,6 +243,20 @@ func (l *Logger) output() Output {
 func (l *Logger) log(debug bool, s string) {
 	if l.Name != "" {
 		s = l.Name + ": " + s
+	}
+
+	out := l.output()
+	out.Write(time.Now(), debug, s)
+
+	// Logging is disabled - do nothing.
+}
+
+func (l *Logger) logNameOverwrite(loggerName string, debug bool, s string) {
+	if loggerName == "" {
+		loggerName = l.Name
+	}
+	if loggerName != "" {
+		s = loggerName + ": " + s
 	}
 
 	out := l.output()

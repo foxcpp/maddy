@@ -26,10 +26,11 @@ nav:
       - reference/tls.md
       - reference/tls-acme.md
       - Endpoints configuration:
-          - IMAP4rev1: reference/endpoints/imap.md
-          - IMAP4rev2 (EXPERIMENTAL): reference/endpoints/imap2.md
+          - IMAP4rev2: reference/endpoints/imap2.md
+          - IMAP4rev1 (legacy): reference/endpoints/imap.md
           - SMTP: reference/endpoints/smtp.md
           - OpenMetrics: reference/endpoints/openmetrics.md
+          - Dovecot SASL: reference/endpoints/dovecot_sasld.md
       - IMAP storage:
           - reference/storage/imap-filters.md
           - imapsql: reference/storage/imapsql.md
@@ -40,6 +41,7 @@ nav:
             - reference/blob/s3.md
       - reference/smtp-pipeline.md
       - SMTP targets:
+          - reference/targets/ignore_error.md
           - reference/targets/queue.md
           - reference/targets/remote.md
           - reference/targets/smtp.md
@@ -75,6 +77,8 @@ nav:
           - reference/auth/dovecot_sasl.md
           - reference/auth/plain_separate.md
           - reference/auth/netauth.md
+          - reference/auth/tls.md
+          - reference/auth/oauth.md
       - reference/config-syntax.md
   - Integration with software:
       - third-party/dovecot.md

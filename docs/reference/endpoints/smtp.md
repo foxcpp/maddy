@@ -20,6 +20,7 @@ smtp tcp://0.0.0.0:25 {
     auth pam
     defer_sender_reject yes
     dmarc yes
+    dmarc_reject_invalid_from no
     smtp_max_line_length 4000
     limits {
         endpoint rate 10
@@ -165,6 +166,16 @@ clients that don't expect an error early in session.
 
 ---
 
+### rdns_lookup _boolean_
+Default: `yes`
+
+Perform a reverse DNS lookup for the IP address of each connecting client.
+The result is used in the `Received` header and by checks such as
+`require_matching_rdns`. If disabled, no PTR query is sent and checks that
+depend on it are skipped.
+
+---
+
 ### max_logged_rcpt_errors _integer_
 Default: `5`
 
@@ -221,6 +232,15 @@ check module.
 
 **Note**: DMARC needs SPF and DKIM checks to function correctly.
 Without these, DMARC check will not run.
+
+---
+
+### dmarc_reject_invalid_from _boolean_
+Default: `no`
+
+Reject messages when the `From` header does not contain a single valid author
+domain, instead of treating the message as having no applicable DMARC policy.
+This directive has no effect unless `dmarc` is enabled.
 
 ---
 
@@ -318,4 +338,3 @@ lmtp unix://lmtp.sock {
 - Can't be used with TCP.
 - Delivery to 'sql' module storage is always atomic, either all recipients will
   succeed or none of them will.
-

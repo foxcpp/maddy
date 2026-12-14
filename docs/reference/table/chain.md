@@ -7,7 +7,7 @@ table.
 Example:
 ```
 table.chain {
-	step regexp "(.+)(\\+[^+"@]+)?@example.org" "$1@example.org"
+	step regexp "([^+@]+)(\+[^@]*)?@example\.org" "$1@example.org"
 	step file /etc/maddy/emails
 }
 ```
@@ -35,7 +35,7 @@ after translating them via aliases map:
 ```
 table.chain {
     optional_step file /etc/maddy/aliases
-    step regexp "(.+)@(.+)" "$1"
+    step email_localpart
 }
 ```
 

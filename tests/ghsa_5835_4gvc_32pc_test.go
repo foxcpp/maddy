@@ -4,6 +4,7 @@ package tests_test
 
 import (
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,8 @@ type MockLDAP struct {
 	T             *testing.T
 	SearchEntries map[string][]searchEntry
 	AllowedBinds  map[string]string
+	bindMu        sync.Mutex
+	bindUsers     []string
 }
 
 func (ml *MockLDAP) HandleBind(w *gldap.ResponseWriter, r *gldap.Request) {
@@ -33,6 +36,9 @@ func (ml *MockLDAP) HandleBind(w *gldap.ResponseWriter, r *gldap.Request) {
 		require.NoError(ml.T, w.Write(resp))
 		return
 	}
+	ml.bindMu.Lock()
+	ml.bindUsers = append(ml.bindUsers, m.UserName)
+	ml.bindMu.Unlock()
 
 	pass, ok := ml.AllowedBinds[m.UserName]
 	if ok && pass == string(m.Password) {
@@ -41,6 +47,12 @@ func (ml *MockLDAP) HandleBind(w *gldap.ResponseWriter, r *gldap.Request) {
 	}
 
 	require.NoError(ml.T, w.Write(resp))
+}
+
+func (ml *MockLDAP) BindCount() int {
+	ml.bindMu.Lock()
+	defer ml.bindMu.Unlock()
+	return len(ml.bindUsers)
 }
 
 func (ml *MockLDAP) HandleSearch(w *gldap.ResponseWriter, r *gldap.Request) {
@@ -81,6 +93,7 @@ func (ml *MockLDAP) Run(address string) {
 	require.NoError(ml.T, s.Router(r))
 	go func() {
 		require.NoError(ml.T, s.Run(address))
+
 	}()
 	ml.T.Cleanup(func() {
 		require.NoError(ml.T, s.Stop())
@@ -95,8 +108,12 @@ func (ml *MockLDAP) Run(address string) {
 func TestLDAPInjectionFilter(tt *testing.T) {
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 
-	ldapPort := t.Port("ldap")
+	// Randomly generated since gldap does not support reporting
+	// effective port.
+	ldapPort := tests.RandomPort()
+	t.Env("TEST_LDAP_PORT=" + strconv.Itoa(int(ldapPort)))
 
 	ldapSrv := &MockLDAP{
 		T: tt,
@@ -152,13 +169,13 @@ func TestLDAPInjectionFilter(tt *testing.T) {
 		tls off
 
 		auth.ldap ldap_auth {
-			urls ldap://127.0.0.1:{env:TEST_PORT_ldap}
+			urls ldap://127.0.0.1:{env:TEST_LDAP_PORT}
 			bind plain "DC=com,CN=bob" "bob_pass"
 			base_dn "DC=com"
 			filter "(&(objectClass=inetOrgPerson)(uid={username}))"
 		}
 
-		submission tcp://0.0.0.0:{env:TEST_PORT_smtp} {
+		submission {env:TEST_ENDPOINT_smtp} {
 			auth &ldap_auth
 			deliver_to dummy
 		}

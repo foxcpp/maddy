@@ -22,9 +22,11 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"strings"
 	"time"
 
 	"github.com/emersion/go-message/textproto"
+	"github.com/foxcpp/maddy/framework/address"
 	"github.com/foxcpp/maddy/framework/exterrors"
 	"github.com/foxcpp/maddy/framework/module"
 	"github.com/google/uuid"
@@ -45,6 +47,10 @@ var (
 func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textproto.Header) error {
 	msgMeta.DontTraceSender = true
 
+	if strings.EqualFold(header.Get("TLS-Required"), "No") {
+		s.msgMeta.TLSRequireOverride = true
+	}
+
 	if header.Get("Message-ID") == "" {
 		msgId, err := msgIDField()
 		if err != nil {
@@ -58,7 +64,7 @@ func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textpro
 		return &exterrors.SMTPError{
 			Code:         554,
 			EnhancedCode: exterrors.EnhancedCode{5, 6, 0},
-			Message:      "Message does not contains a From header field",
+			Message:      "Message does not contain a From header field",
 			Misc: map[string]interface{}{
 				"modifier": "submission_prepare",
 			},
@@ -83,7 +89,7 @@ func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textpro
 	}
 	for _, hdr := range [...]string{"To", "Cc", "Bcc", "Reply-To"} {
 		if value := header.Get(hdr); value != "" {
-			if _, err := mail.ParseAddressList(value); err != nil {
+			if _, err := address.ParseList(value); err != nil {
 				return &exterrors.SMTPError{
 					Code:         554,
 					EnhancedCode: exterrors.EnhancedCode{5, 6, 0},
@@ -98,7 +104,7 @@ func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textpro
 		}
 	}
 
-	addrs, err := mail.ParseAddressList(header.Get("From"))
+	addrs, err := address.ParseList(header.Get("From"))
 	if err != nil {
 		return &exterrors.SMTPError{
 			Code:         554,
@@ -126,22 +132,13 @@ func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textpro
 		}
 	}
 
-	if dateHdr := header.Get("Date"); dateHdr != "" {
-		_, err := parseMessageDateTime(dateHdr)
-		if err != nil {
-			return &exterrors.SMTPError{
-				Code:    554,
-				Message: "Malformed Date header",
-				Misc: map[string]interface{}{
-					"modifier": "submission_prepare",
-					"date":     dateHdr,
-				},
-				Err: err,
-			}
-		}
-	} else {
+	dateHdr := header.Get("Date")
+	if dateHdr == "" {
 		s.log.Msg("adding missing Date header")
-		header.Set("Date", now().UTC().Format("Mon, 2 Jan 2006 15:04:05 -0700"))
+		header.Set("Date", now().UTC().Format(dateHeaderLayout))
+	} else if _, err := parseMessageDateTime(dateHdr); err != nil {
+		s.log.Msg("replacing malformed Date header", "date", dateHdr, "reason", err)
+		header.Set("Date", now().UTC().Format(dateHeaderLayout))
 	}
 
 	return nil

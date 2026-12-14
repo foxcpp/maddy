@@ -92,10 +92,11 @@ var _ module.DeliveryTarget = &Target{}
 func New(c *container.C, modName, instName string) (module.Module, error) {
 	// Keep this synchronized with testTarget.
 	return &Target{
-		name:     instName,
-		resolver: dns.DefaultResolver(),
-		dialer:   (&net.Dialer{}).DialContext,
-		log:      c.DefaultLogger.Sublogger(modName),
+		name:        instName,
+		resolver:    dns.DefaultResolver(),
+		extResolver: c.ExtResolver,
+		dialer:      (&net.Dialer{}).DialContext,
+		log:         c.DefaultLogger.Sublogger(modName),
 	}, nil
 }
 
@@ -104,11 +105,10 @@ func (rt *Target) Configure(inlineArgs []string, cfg *config.Map) error {
 		return errors.New("remote: inline arguments are not used")
 	}
 
-	var err error
-	rt.extResolver, err = dns.NewExtResolver()
-	if err != nil {
-		rt.log.Error("cannot initialize DNSSEC-aware resolver, DNSSEC and DANE are not available", err)
+	if rt.extResolver == nil {
+		rt.log.Msg("DNSSEC-aware resolver unavailable; falling back to standard library DNS")
 	}
+	var err error
 
 	cfg.String("hostname", true, true, "", &rt.hostname)
 	cfg.String("local_ip", false, false, "", &rt.localIP)
@@ -130,7 +130,7 @@ func (rt *Target) Configure(inlineArgs []string, cfg *config.Map) error {
 		return p.L, nil
 	}, &rt.policies)
 	cfg.Custom("limits", false, false, func() (interface{}, error) {
-		return &limits.Group{}, nil
+		return limits.Empty(rt.log.Sublogger("limits")), nil
 	}, func(cfg *config.Map, n config.Node) (interface{}, error) {
 		var g *limits.Group
 		if err := modconfig.GroupFromNode("limits", n.Args, n, cfg.Globals, &g); err != nil {
@@ -214,15 +214,19 @@ type remoteDelivery struct {
 	recipients  []string
 	connections map[string]*mxConn
 
-	policies []module.DeliveryMXAuthPolicy
+	policies    []module.DeliveryMXAuthPolicy
+	secOverride bool
 }
 
 func (rt *Target) StartDelivery(ctx context.Context, msgMeta *module.MsgMetadata, mailFrom string) (module.Delivery, error) {
 	policies := make([]module.DeliveryMXAuthPolicy, 0, len(rt.policies))
+	secOverride := false
 	if !msgMeta.TLSRequireOverride || !rt.allowSecOverride {
 		for _, p := range rt.policies {
 			policies = append(policies, p.StartDelivery(msgMeta))
 		}
+	} else {
+		secOverride = true
 	}
 
 	var (
@@ -274,6 +278,7 @@ func (rt *Target) StartDelivery(ctx context.Context, msgMeta *module.MsgMetadata
 		log:         target.DeliveryLogger(rt.log, msgMeta),
 		connections: map[string]*mxConn{},
 		policies:    policies,
+		secOverride: secOverride,
 	}, nil
 }
 
@@ -452,14 +457,22 @@ func (rd *remoteDelivery) Commit(ctx context.Context) error {
 	return rd.Close()
 }
 
+func (rd *remoteDelivery) IsPolicyBypassed() bool {
+	// A TLS-Required override skips MX authentication policies. Do not let
+	// a connection established under that override reach deliveries that
+	// require those policies to be enforced.
+	return rd.secOverride
+}
+
 func (rd *remoteDelivery) Close() error {
 	for _, conn := range rd.connections {
 		rd.rt.limits.ReleaseDest(conn.domain)
+		conn.takeDest = false
 		conn.transactions++
 
-		if !conn.Usable() {
-			rd.log.Debugf("disconnected %v from %s (errored=%v,transactions=%v,disconnected before=%v)",
-				conn.LocalAddr(), conn.ServerName(), conn.errored, conn.transactions, conn.Client() == nil)
+		if !conn.Usable() || rd.IsPolicyBypassed() {
+			rd.log.Debugf("disconnected %v from %s (errored=%v,transactions=%v,policy_bypassed=%v,disconnected before=%v)",
+				conn.LocalAddr(), conn.ServerName(), conn.errored, conn.transactions, rd.IsPolicyBypassed(), conn.Client() == nil)
 			rd.closeConn(conn)
 		} else {
 			rd.log.Debugf("returning connection %v for %s to pool", conn.LocalAddr(), conn.ServerName())

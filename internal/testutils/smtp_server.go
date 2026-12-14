@@ -26,6 +26,7 @@ import (
 	"net"
 	"reflect"
 	"sort"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -44,6 +45,7 @@ type SMTPMessage struct {
 	Conn     *smtp.Conn
 	AuthUser string
 	AuthPass string
+	TLS      *tls.ConnectionState
 }
 
 type SMTPBackend struct {
@@ -78,15 +80,20 @@ func (be *SMTPBackend) ConnectionCount() int {
 	return int(be.ActiveSessionsCounter.Load())
 }
 
-func (be *SMTPBackend) CheckMsg(t *testing.T, indx int, from string, rcptTo []string) {
+func (be *SMTPBackend) Msg(t *testing.T, indx int) *SMTPMessage {
 	t.Helper()
 
 	if len(be.Messages) <= indx {
-		t.Errorf("Expected at least %d messages in mailbox, got %d", indx+1, len(be.Messages))
-		return
+		t.Fatalf("Expected at least %d messages in mailbox, got %d", indx+1, len(be.Messages))
 	}
 
-	msg := be.Messages[indx]
+	return be.Messages[indx]
+}
+
+func (be *SMTPBackend) CheckMsg(t *testing.T, indx int, from string, rcptTo []string) *SMTPMessage {
+	t.Helper()
+	msg := be.Msg(t, indx)
+
 	if msg.From != from {
 		t.Errorf("Wrong MAIL FROM: %v", msg.From)
 	}
@@ -100,6 +107,8 @@ func (be *SMTPBackend) CheckMsg(t *testing.T, indx int, from string, rcptTo []st
 	if string(msg.Data) != DeliveryData {
 		t.Errorf("Wrong DATA payload: %v (%v)", string(msg.Data), msg.Data)
 	}
+
+	return msg
 }
 
 type session struct {
@@ -172,6 +181,9 @@ func (s *session) Data(r io.Reader) error {
 	s.msg.Conn = s.conn
 	s.msg.AuthUser = s.user
 	s.msg.AuthPass = s.password
+	if tlsState, ok := s.conn.TLSConnectionState(); ok {
+		s.msg.TLS = &tlsState
+	}
 	s.backend.Messages = append(s.backend.Messages, s.msg)
 	return nil
 }
@@ -200,6 +212,20 @@ func (s *session) LMTPData(r io.Reader, status smtp.StatusCollector) error {
 
 type SMTPServerConfigureFunc func(*smtp.Server)
 
+func EffectiveSMTPServerPort(t *testing.T, s *smtp.Server) uint16 {
+	_, portStr, err := net.SplitHostPort(s.Addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return uint16(port)
+}
+
 func SMTPServer(t *testing.T, addr string, fn ...SMTPServerConfigureFunc) (*SMTPBackend, *smtp.Server) {
 	t.Helper()
 
@@ -215,6 +241,8 @@ func SMTPServer(t *testing.T, addr string, fn ...SMTPServerConfigureFunc) (*SMTP
 	for _, f := range fn {
 		f(s)
 	}
+	s.Addr = l.Addr().String()
+	s.Network = "tcp"
 
 	go func() {
 		if err := s.Serve(l); err != nil {
@@ -227,7 +255,7 @@ func SMTPServer(t *testing.T, addr string, fn ...SMTPServerConfigureFunc) (*SMTP
 	// it will call Server.Close which will call Server.listener.Close with a
 	// nil Server.listener (Serve sets it to a non-nil value, so it is racy and
 	// happens only sometimes).
-	testConn, err := net.Dial("tcp", addr)
+	testConn, err := net.Dial(s.Network, s.Addr)
 	require.NoError(t, err)
 	require.NoError(t, testConn.Close())
 
@@ -296,6 +324,8 @@ func SMTPServerSTARTTLS(t *testing.T, addr string, fn ...SMTPServerConfigureFunc
 	for _, f := range fn {
 		f(s)
 	}
+	s.Addr = l.Addr().String()
+	s.Network = "tcp"
 
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM([]byte(testServerCert))
@@ -319,7 +349,7 @@ func SMTPServerSTARTTLS(t *testing.T, addr string, fn ...SMTPServerConfigureFunc
 	// it will call Server.Close which will call Server.listener.Close with a
 	// nil Server.listener (Serve sets it to a non-nil value, so it is racy and
 	// happens only sometimes).
-	testConn, err := net.Dial("tcp", addr)
+	testConn, err := net.Dial(s.Network, s.Addr)
 	require.NoError(t, err)
 	require.NoError(t, testConn.Close())
 
@@ -372,7 +402,7 @@ func SMTPServerTLS(t *testing.T, addr string, fn ...SMTPServerConfigureFunc) (*t
 	// it will call Server.Close which will call Server.listener.Close with a
 	// nil Server.listener (Serve sets it to a non-nil value, so it is racy and
 	// happens only sometimes).
-	testConn, err := net.Dial("tcp", addr)
+	testConn, err := net.Dial(s.Network, s.Addr)
 	if err != nil {
 		t.Fatal(err)
 	}

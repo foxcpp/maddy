@@ -20,7 +20,6 @@ package auth
 
 import (
 	"errors"
-	"net"
 	"testing"
 
 	"github.com/foxcpp/maddy/framework/module"
@@ -31,7 +30,7 @@ type mockAuth struct {
 	db map[string]bool
 }
 
-func (m mockAuth) AuthPlain(username, _ string) error {
+func (m mockAuth) AuthPlain(ctx *module.AuthContext, username, password string) error {
 	ok := m.db[username]
 	if !ok {
 		return errors.New("invalid creds")
@@ -52,7 +51,7 @@ func TestCreateSASL(t *testing.T) {
 	}
 
 	t.Run("XWHATEVER", func(t *testing.T) {
-		srv := a.CreateSASL("XWHATEVER", &net.TCPAddr{}, func(string, ContextData) error { return nil })
+		srv := a.CreateSASL("XWHATEVER", &SASLContext{}, func(string, ContextData) error { return nil })
 		_, _, err := srv.Next([]byte(""))
 		if err == nil {
 			t.Error("No error for XWHATEVER use")
@@ -60,7 +59,7 @@ func TestCreateSASL(t *testing.T) {
 	})
 
 	t.Run("PLAIN", func(t *testing.T) {
-		srv := a.CreateSASL("PLAIN", &net.TCPAddr{}, func(id string, data ContextData) error {
+		srv := a.CreateSASL("PLAIN", &SASLContext{}, func(id string, data ContextData) error {
 			if id != "user1" {
 				t.Fatal("Wrong auth. identities passed to callback:", id)
 			}
@@ -74,7 +73,7 @@ func TestCreateSASL(t *testing.T) {
 	})
 
 	t.Run("PLAIN with authorization identity", func(t *testing.T) {
-		srv := a.CreateSASL("PLAIN", &net.TCPAddr{}, func(id string, data ContextData) error {
+		srv := a.CreateSASL("PLAIN", &SASLContext{}, func(id string, data ContextData) error {
 			if id != "user1" {
 				t.Fatal("Wrong authorization identity passed:", id)
 			}
@@ -86,4 +85,42 @@ func TestCreateSASL(t *testing.T) {
 			t.Error("Unexpected error:", err)
 		}
 	})
+}
+
+func TestCreateSASLLoginAuthMap(t *testing.T) {
+	a := SASLAuth{
+		Log:         testutils.Logger(t, "saslauth"),
+		EnableLogin: true,
+		AuthMap: testutils.Table{M: map[string]string{
+			"login-name":    "provider-name",
+			"provider-name": "DUPLICATE-LOOKUP",
+		}},
+		Plain: []module.PlainAuth{
+			mockAuth{db: map[string]bool{"provider-name": true}},
+		},
+	}
+
+	var gotIdentity string
+	var gotData ContextData
+	srv := a.CreateSASL("LOGIN", &SASLContext{}, func(identity string, data ContextData) error {
+		gotIdentity = identity
+		gotData = data
+		return nil
+	})
+	if _, _, err := srv.Next(nil); err != nil {
+		t.Fatal("username challenge:", err)
+	}
+	if _, _, err := srv.Next([]byte("login-name")); err != nil {
+		t.Fatal("password challenge:", err)
+	}
+	if _, _, err := srv.Next([]byte("password")); err != nil {
+		t.Fatalf("authentication failed: %v", err)
+	}
+
+	if gotIdentity != "login-name" {
+		t.Errorf("callback identity = %q, want login-name", gotIdentity)
+	}
+	if gotData.Username != "login-name" || gotData.Password != "password" {
+		t.Errorf("callback data = %#v, want original username and password", gotData)
+	}
 }

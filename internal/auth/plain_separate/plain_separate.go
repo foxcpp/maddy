@@ -67,7 +67,10 @@ func (a *Auth) Configure(inlineArgs []string, cfg *config.Map) error {
 		return errors.New("plain_separate: inline arguments are not used")
 	}
 
+	var noPass bool
+
 	cfg.Bool("debug", false, false, &a.log.Debug)
+	cfg.Bool("no_pass", false, false, &noPass)
 	cfg.Callback("user", func(m *config.Map, node config.Node) error {
 		var tbl module.Table
 		err := modconfig.ModuleFromNode("table", node.Args, node, m.Globals, &tbl)
@@ -93,6 +96,17 @@ func (a *Auth) Configure(inlineArgs []string, cfg *config.Map) error {
 		return err
 	}
 
+	if len(a.userTbls) == 0 && len(a.passwd) == 0 {
+		return errors.New("no 'user' or 'pass' specified, use 'dummy' instead if you need no-op auth")
+	}
+	if len(a.passwd) == 0 {
+		if noPass {
+			a.log.Msg("WARNING: plain_separate skips password verification as no 'pass' directive was specified")
+		} else {
+			return errors.New("plain_separate requires at least one 'pass' directive or 'no_pass'")
+		}
+	}
+
 	return nil
 }
 
@@ -114,7 +128,7 @@ func (a *Auth) Lookup(ctx context.Context, username string) (string, bool, error
 	return "", true, nil
 }
 
-func (a *Auth) AuthPlain(username, password string) error {
+func (a *Auth) AuthPlain(ctx *module.AuthContext, username, password string) error {
 	ok := len(a.userTbls) == 0
 	for _, tbl := range a.userTbls {
 		_, tblOk, err := tbl.Lookup(context.TODO(), username)
@@ -132,7 +146,7 @@ func (a *Auth) AuthPlain(username, password string) error {
 
 	var lastErr error
 	for _, p := range a.passwd {
-		if err := p.AuthPlain(username, password); err != nil {
+		if err := p.AuthPlain(ctx, username, password); err != nil {
 			lastErr = err
 			continue
 		}
