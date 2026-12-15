@@ -1,6 +1,8 @@
 package log
 
 import (
+	"maps"
+
 	"go.uber.org/zap/zapcore"
 )
 
@@ -22,14 +24,12 @@ func (l zapLogger) With(fields []zapcore.Field) zapcore.Core {
 	for _, f := range fields {
 		f.AddTo(enc)
 	}
-	newF := make(map[string]interface{}, len(l.L.Fields)+len(enc.Fields))
-	for k, v := range l.L.Fields {
-		newF[k] = v
-	}
-	for k, v := range enc.Fields {
-		newF[k] = v
-	}
-	l.L.Fields = newF
+	newF := make(map[string]any, len(l.L.Fields)+len(enc.Fields))
+	maps.Copy(newF, l.L.Fields)
+	maps.Copy(newF, enc.Fields)
+	subLog := l.L.Sublogger("")
+	subLog.Fields = newF
+	l.L = subLog
 	return l
 }
 
