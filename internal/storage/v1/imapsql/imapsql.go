@@ -131,17 +131,17 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 	cfg.StringList("dsn", false, false, store.dsn, &dsn)
 	cfg.Callback("fsstore", func(m *config.Map, node config.Node) error {
 		store.log.Msg("'fsstore' directive is deprecated, use 'msg_store fs' instead")
-		return modconfig.ModuleFromNode("storage.blob", append([]string{"fs"}, node.Args...),
+		return modconfig.ModuleFromNode("storage.v1.blob", append([]string{"fs"}, node.Args...),
 			node, m.Globals, &blobStore)
 	})
 	cfg.Custom("msg_store", false, false, func() (any, error) {
 		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob.v1", []string{"fs", "messages"},
+		err := modconfig.ModuleFromNode("storage.v1.blob", []string{"fs", "messages"},
 			config.Node{}, nil, &store)
 		return store, err
 	}, func(m *config.Map, node config.Node) (any, error) {
 		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob.v1", node.Args,
+		err := modconfig.ModuleFromNode("storage.v1.blob", node.Args,
 			node, m.Globals, &store)
 		return store, err
 	}, &blobStore)

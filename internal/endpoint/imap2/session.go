@@ -20,12 +20,14 @@ package imap2
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapserver"
 	"github.com/emersion/go-sasl"
+	"github.com/foxcpp/maddy/framework/module"
 	"github.com/foxcpp/maddy/framework/module/storage"
 	"github.com/foxcpp/maddy/internal/auth"
 )
@@ -58,7 +60,7 @@ type session struct {
 
 func (s *session) Login(username, password string) error {
 	// saslAuth handles AuthMap calling.
-	err := s.endp.saslAuth.AuthPlain(username, password)
+	err := s.endp.saslAuth.AuthPlain(s.authContext(), username, password)
 	if err != nil {
 		s.endp.log.Error("authentication failed", err,
 			"username", username, "src_ip", s.conn.NetConn().RemoteAddr())
@@ -83,9 +85,25 @@ func (s *session) AuthenticateMechanisms() []string {
 	return s.endp.saslAuth.SASLMechanisms()
 }
 
+func (s *session) authContext() *module.AuthContext {
+	// saslAuth handles AuthMap calling.
+	var tlsState *tls.ConnectionState
+	if tlsConn, ok := s.conn.NetConn().(*tls.Conn); ok {
+		tlsState = new(tlsConn.ConnectionState())
+	}
+
+	return &module.AuthContext{
+		Service:    "IMAP",
+		LocalAddr:  s.conn.NetConn().LocalAddr(),
+		RemoteAddr: s.conn.NetConn().RemoteAddr(),
+		TLS:        tlsState,
+		ProxiedTLS: nil,
+	}
+}
+
 func (s *session) Authenticate(mech string) (sasl.Server, error) {
 	srv := s.endp.saslAuth.CreateSASL(
-		mech, s.conn.NetConn().RemoteAddr(),
+		mech, (*auth.SASLContext)(s.authContext()),
 		func(identity string, data auth.ContextData) error {
 			return s.SetAccount(context.TODO(), identity)
 		},

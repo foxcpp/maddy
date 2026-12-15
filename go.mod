@@ -217,6 +217,8 @@ require (
 
 replace github.com/emersion/go-imap => github.com/foxcpp/go-imap v1.0.0-beta.1.0.20261119174003-aef814d47e41
 
+replace github.com/emersion/go-imap/v2 => github.com/foxcpp/go-imap/v2 v2.0.0-20261203043144-3bd0fc5db437
+
 replace github.com/emersion/go-smtp => github.com/foxcpp/go-smtp v0.25.2-0.20261105091848-78665b3182cc // v0.25.1+maddy.1
 
 replace github.com/libdns/gandi => github.com/foxcpp/libdns-gandi v1.2.2-0.20261105062312-a1407be551a8 // v1.2.1+maddy.1

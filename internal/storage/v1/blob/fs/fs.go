@@ -32,7 +32,7 @@ func New(c *container.C, _, instName string) (module.Module, error) {
 }
 
 func (s *FSStore) Name() string {
-	return "storage.blob.fs"
+	return modName
 }
 
 func (s *FSStore) InstanceName() string {
@@ -122,5 +122,5 @@ func (s *FSStore) Lookup(_ context.Context, key string) (string, bool, error) {
 func init() {
 	var _ module.BlobStore = &FSStore{}
 	modules.Register(modName, New)
-	modules.Register("table.fs", New)
+	modules.Register("table.v1.fs", New)
 }

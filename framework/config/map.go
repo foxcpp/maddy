@@ -306,6 +306,27 @@ func (m *Map) DataSize(name string, inheritGlobal, required bool, defaultVal int
 	}, store)
 }
 
+func DataSizeTyped[Numeric int64 | int32 | uint32 | uint64](m *Map, name string, inheritGlobal, required bool, defaultVal Numeric, store *Numeric) {
+	m.Custom(name, inheritGlobal, required, func() (interface{}, error) {
+		return defaultVal, nil
+	}, func(_ *Map, node Node) (interface{}, error) {
+		if len(node.Children) != 0 {
+			return nil, NodeErr(node, "can't declare block here")
+		}
+		if len(node.Args) == 0 {
+			return nil, NodeErr(node, "at least one argument is required")
+		}
+
+		durationStr := strings.Join(node.Args, " ")
+		dur, err := ParseDataSize(durationStr)
+		if err != nil {
+			return nil, NodeErr(node, "%v", err)
+		}
+
+		return Numeric(dur), nil
+	}, store)
+}
+
 func ParseBool(s string) (bool, error) {
 	switch strings.ToLower(s) {
 	case "1", "true", "on", "yes":
@@ -650,6 +671,16 @@ func CustomTyped[Value any](m *Map, name string, inheritGlobal, required bool, d
 		},
 		store: target,
 	}
+}
+
+func (m *Map) Section(name string, defineFunc func(c *Map)) error {
+	m.Callback(name, func(m *Map, node Node) error {
+		subMap := NewMap(m.Globals, node)
+		defineFunc(subMap)
+		_, err := subMap.Process()
+		return err
+	})
+	return nil
 }
 
 // Callback creates mapping that will call mapper() function for each

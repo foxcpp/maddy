@@ -3,12 +3,12 @@ package imapsql2
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
-	"math"
-	"strings"
+	"path/filepath"
 
 	"github.com/emersion/go-imap/v2/imapserver"
-	maddy_storage "github.com/foxcpp/maddy-storage"
+	"github.com/foxcpp/maddy-storage"
 	"github.com/foxcpp/maddy-storage/pkg/delivery"
 	"github.com/foxcpp/maddy-storage/pkg/imap2"
 	"github.com/foxcpp/maddy-storage/pkg/managed"
@@ -18,6 +18,8 @@ import (
 	"github.com/foxcpp/maddy/framework/log"
 	"github.com/foxcpp/maddy/framework/module"
 	"github.com/foxcpp/maddy/framework/module/modules"
+	"github.com/foxcpp/maddy/framework/module/storage"
+	"github.com/foxcpp/maddy/framework/module/storage/imapsql2"
 	"github.com/foxcpp/maddy/internal/authz"
 )
 
@@ -26,7 +28,7 @@ const modName = "storage.imapsql2"
 type Storage struct {
 	instName string
 
-	store    *maddy_storage.Container
+	store    *maddystorage.Container
 	imap     *imap2.Backend
 	imapOpts *imapserver.Options
 	delivery *delivery.Container
@@ -37,9 +39,14 @@ type Storage struct {
 	filters module.IMAPFilter
 
 	deliveryMap       module.Table
-	deliveryNormalize func(context.Context, string) (string, error)
+	deliveryNormalize authz.NormalizeFunc
 	autoCreateAcct    bool
 }
+
+var (
+	_ storage.Storage        = &Storage{}
+	_ storage.ManagedStorage = &Storage{}
+)
 
 func (store *Storage) Name() string         { return modName }
 func (store *Storage) InstanceName() string { return store.instName }
@@ -54,86 +61,104 @@ func New(c *container.C, _, instName string) (module.Module, error) {
 
 func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 	var (
-		driver string
-		dsn    []string
-	)
+		storeComps = maddystorage.Components{}
+		storeCfg   = maddystorage.Default()
 
-	if len(inlineArgs) != 0 {
-		if len(inlineArgs) == 1 {
-			return errors.New("imapsql2: expected at least 2 arguments")
-		}
+		db        moduleimapsql2.DB
+		blobStore moduleimapsql2.BlobStore
+		tempStore moduleimapsql2.BlobStore
+		locker    moduleimapsql2.Locker
 
-		driver = inlineArgs[0]
-		dsn = inlineArgs[1:]
-	}
-
-	var (
-		blobStore          module.BlobStore
-		tempStore          module.BlobStore
-		deliveryNormalize  string
-		defaultAppendLimit int64
+		ioDebug bool
 	)
 
 	cfg.Bool("debug", true, false, &store.log.Debug)
+	cfg.Bool("io_debug", true, false, &ioDebug)
 
-	cfg.String("driver", false, false, driver, &driver)
-	cfg.StringList("dsn", false, false, dsn, &dsn)
+	modconfig.Module[moduleimapsql2.DB](cfg, "db", false, len(inlineArgs) == 0,
+		"storage.db", nil, &db)
+	modconfig.Module[moduleimapsql2.BlobStore](cfg, "blob", false, true,
+		"storage.blob", nil, &blobStore)
+	modconfig.Module[moduleimapsql2.BlobStore](cfg, "temp", false, false,
+		"storage.blob", nil, &tempStore)
+	modconfig.Module[moduleimapsql2.Locker](cfg, "lock", false, false,
+		"storage.locker", nil, &locker)
 
-	cfg.Custom("blob_store", false, false, func() (interface{}, error) {
-		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", []string{"fs", "messages"},
-			config.Node{}, nil, &store)
-		return store, err
-	}, func(m *config.Map, node config.Node) (interface{}, error) {
-		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", node.Args,
-			node, m.Globals, &store)
-		return store, err
-	}, &blobStore)
-	cfg.Custom("temp_store", false, false, func() (interface{}, error) {
-		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", []string{"fs", "buffer"},
-			config.Node{}, nil, &store)
-		return store, err
-	}, func(m *config.Map, node config.Node) (interface{}, error) {
-		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", node.Args,
-			node, m.Globals, &store)
-		return store, err
-	}, &tempStore)
+	cfg.Section("quota", func(sect *config.Map) {
+		config.DataSizeTyped(sect, "max_message_size", false, false,
+			storeCfg.DefaultQuotas.MaxMessageSize, &storeCfg.DefaultQuotas.MaxMessageSize)
+		sect.UInt32("max_message_count", false, false,
+			storeCfg.DefaultQuotas.MaxMessagesCount, &storeCfg.DefaultQuotas.MaxMessagesCount)
+		config.DataSizeTyped(sect, "max_storage_bytes", false, false,
+			storeCfg.DefaultQuotas.MaxStorageBytes, &storeCfg.DefaultQuotas.MaxStorageBytes)
+	})
+	config.EnumMapped[maddystorage.CompressionAlgorithm](cfg, "compress", false, false,
+		map[string]maddystorage.CompressionAlgorithm{
+			"none": "",
+			"zstd": maddystorage.CompressZSTD,
+			"lzw":  maddystorage.CompressLZW,
+		}, "", &storeCfg.Compress.Algorithm)
+	cfg.Section("deduplicate", func(sect *config.Map) {
+		storeCfg.Deduplicate.Enabled = true
+		sect.Bool("attachments_only", false,
+			storeCfg.Deduplicate.AttachmentsOnly, &storeCfg.Deduplicate.AttachmentsOnly)
+		sect.DataSize("min_size", false, false,
+			storeCfg.Deduplicate.MinSize, &storeCfg.Deduplicate.MinSize)
+		sect.Enum("hash", false, false,
+			[]string{"blake2b", "sha256", "sha512"},
+			storeCfg.Deduplicate.Hash, &storeCfg.Deduplicate.Hash)
+		sect.String("pepper", false, false,
+			storeCfg.Deduplicate.HashPepper, &storeCfg.Deduplicate.HashPepper)
+	})
 
 	cfg.Bool("auto_create_accounts", false, true, &store.autoCreateAcct)
-	cfg.DataSize("appendlimit", false, false, 32*1024*1024, &defaultAppendLimit)
-	cfg.Custom("imap_filter", false, false, func() (interface{}, error) {
-		return nil, nil
-	}, func(m *config.Map, node config.Node) (interface{}, error) {
-		var filter module.IMAPFilter
-		err := modconfig.GroupFromNode("imap_filters", node.Args, node, m.Globals, &filter)
-		return filter, err
-	}, &store.filters)
 
-	cfg.Custom("delivery_map", false, false, func() (interface{}, error) {
-		return nil, nil
-	}, modconfig.TableDirective, &store.deliveryMap)
-	cfg.String("delivery_normalize", false, false, "precis_casefold_email", &deliveryNormalize)
+	modconfig.Group(cfg, "imap_filter", "imap_filters", &store.filters)
+
+	cfg.Custom("delivery_map", false, false,
+		func() (any, error) {
+			return nil, nil
+		},
+		modconfig.TableDirective, &store.deliveryMap)
+	config.EnumMapped[authz.NormalizeFunc](cfg, "delivery_normalize", false, false,
+		authz.NormalizeFuncs, authz.NormalizeAuto, &store.deliveryNormalize)
 	if _, err := cfg.Process(); err != nil {
 		return err
 	}
 
-	deliveryNormFunc, ok := authz.NormalizeFuncs[deliveryNormalize]
-	if !ok {
-		return errors.New("storage.imapsql2: unknown normalization function: " + deliveryNormalize)
+	if db == nil {
+		if len(inlineArgs) == 0 {
+			return errors.New("missing 'db' configuration directive")
+		}
+
+		var err error
+		db, err = modconfig.ModuleDirective[moduleimapsql2.DB]("storage.db", cfg, config.Node{
+			Name: "",
+			Args: inlineArgs,
+		})
+		if err != nil {
+			return fmt.Errorf("db configuration error: %w", err)
+		}
 	}
-	store.deliveryNormalize = func(ctx context.Context, s string) (string, error) {
-		return deliveryNormFunc(s)
+	if tempStore == nil {
+		var err error
+		tempStore, err = modconfig.ModuleDirective[moduleimapsql2.BlobStore]("storage.blob", cfg, config.Node{
+			Name: "",
+			Args: []string{"fs", filepath.Join(config.RuntimeDirectory, "buffer")},
+		})
+		if err != nil {
+			return fmt.Errorf("temp blob configuration error: %w", err)
+		}
 	}
+
 	if store.deliveryMap != nil {
-		store.deliveryNormalize = func(ctx context.Context, email string) (string, error) {
-			email, err := deliveryNormFunc(email)
+		deliveryFunc := store.deliveryNormalize
+		store.deliveryNormalize = func(email string) (string, error) {
+			email, err := deliveryFunc(email)
 			if err != nil {
 				return "", err
 			}
-			mapped, ok, err := store.deliveryMap.Lookup(ctx, email)
+			mapped, ok, err := store.deliveryMap.Lookup(context.TODO(), email)
 			if err != nil || !ok {
 				return "", userDoesNotExist(err)
 			}
@@ -141,35 +166,31 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 		}
 	}
 
-	if defaultAppendLimit > math.MaxUint32 {
-		return errors.New("storage.imapsql2: appendlimit too big")
+	storeComps.DB = db.GetDB()
+	storeComps.MessageBlobStore = blobStore.GetBlobStore()
+	storeComps.TempBlobStore = tempStore.GetBlobStore()
+	if locker != nil {
+		storeComps.Locker = locker.GetLocker()
 	}
 
-	switch driver {
-	case "sqlite3", "sqlite":
-		st, err := maddy_storage.NewUsingSQLite(
-			maddy_storage.SQLiteConfig{},
-			strings.Join(dsn, " "),
-			maddy_storage.StubAuth{},
-			blobStoreAdapter{blobStore: blobStore},
-			blobStoreAdapter{blobStore: tempStore},
-		)
-		if err != nil {
-			return err
-		}
-		store.store = st
-	default:
-		return errors.New("storage.imapsql2: unknown driver: " + driver)
+	var err error
+	store.store, err = maddystorage.New(storeComps, storeCfg)
+	if err != nil {
+		return err
 	}
 
 	store.imap = store.store.IMAP(store.log.Zap(), imap2.Config{
+		IODump:             ioDebug,
 		AutoCreateAccounts: store.autoCreateAcct,
-		DefaultAppendLimit: uint32(defaultAppendLimit),
 	})
 	store.imapOpts = store.imap.Options()
 	store.delivery = store.store.Delivery(delivery.Config{}, store.log.Zap())
 	store.manage = store.store.Manager()
 
+	return nil
+}
+
+func (store *Storage) Stop() error {
 	return nil
 }
 

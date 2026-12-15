@@ -47,7 +47,7 @@ func (store *Storage) StartDelivery(ctx context.Context, msgMeta *module.MsgMeta
 }
 
 func (d storeDelivery) AddRcpt(ctx context.Context, rcptTo string, _ smtp.RcptOptions) error {
-	accountName, err := d.store.deliveryNormalize(ctx, rcptTo)
+	accountName, err := d.store.deliveryNormalize(rcptTo)
 	if err != nil {
 		return userDoesNotExist(err)
 	}

@@ -45,8 +45,8 @@ func TestImapsql2Delivery(tt *testing.T) {
 	t.Port("smtp")
 	t.Config(`
 		storage.imapsql2 test_store {
-			driver sqlite3
-			dsn imapsql.db
+			db sqlite imapsql.db
+			blob fs messages
 		}
 
 		imap2 tcp://127.0.0.1:{env:TEST_PORT_imap} {
@@ -115,8 +115,8 @@ func TestImapsql2DeliveryMap(tt *testing.T) {
 		storage.imapsql2 test_store {
 			delivery_map email_localpart
 
-			driver sqlite3
-			dsn imapsql.db
+			db sqlite imapsql.db
+			blob fs messages
 		}
 
 		imap2 tcp://127.0.0.1:{env:TEST_PORT_imap} {

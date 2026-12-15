@@ -156,3 +156,33 @@ func GroupFromNode(defaultModule string, args []string, inlineCfg config.Node, g
 	}
 	return ModuleFromNode("", args, inlineCfg, globals, moduleIface)
 }
+
+func Group[ModType any](cfg *config.Map, name string, defaultModule string, target *ModType) {
+	cfg.Custom(name, false, false, func() (any, error) {
+		return nil, nil
+	}, func(m *config.Map, node config.Node) (any, error) {
+		var group ModType
+		err := GroupFromNode(defaultModule, node.Args, node, m.Globals, &group)
+		return group, err
+	}, target)
+}
+
+func ModuleDeferredDefault[ModType any](cfg *config.Map, name string, inheritGlobal, required bool, preferredNamespace string, defaultMod func() (ModType, error), target *ModType) {
+	cfg.Custom(name, inheritGlobal, required, func() (any, error) {
+		return defaultMod()
+	}, func(m *config.Map, node config.Node) (any, error) {
+		var store ModType
+		err := ModuleFromNode(preferredNamespace, node.Args,
+			node, m.Globals, &store)
+		return store, err
+	}, target)
+}
+
+func DefaultModFromRegistry[ModType any](preferredNamespace string, args []string) func() (ModType, error) {
+	return func() (ModType, error) {
+		var store ModType
+		err := ModuleFromNode(preferredNamespace, args,
+			config.Node{}, nil, &store)
+		return store, err
+	}
+}

@@ -176,7 +176,7 @@ func (endp *Endpoint) InstanceName() string {
 }
 
 func (endp *Endpoint) Stop() error {
-	return endp.ln.Shutdown()
+	return endp.ln.Close()
 }
 
 func (endp *Endpoint) usernameForStorage(ctx context.Context, saslUsername string) (string, error) {

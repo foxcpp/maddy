@@ -27,7 +27,7 @@ func (store *Storage) AvailableCaps() imap.CapSet {
 }
 
 func (store *Storage) Lookup(ctx context.Context, s string) (string, bool, error) {
-	acct, err := store.manage.GetAccountInfo(ctx, s)
+	_, err := store.manage.GetAccountInfo(ctx, s)
 	if err != nil {
 		if errors.Is(err, managed.ErrAccountNotFound) {
 			return "", false, nil

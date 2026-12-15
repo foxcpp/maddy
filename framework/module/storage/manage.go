@@ -9,6 +9,16 @@ import (
 
 var ErrNotSupported = errors.New("storage operation not supported")
 
+type QuotaUsage struct {
+	MessagesCount uint32
+	StorageBytes  uint64
+}
+type QuotaInfo struct {
+	MaxMessageSize   *uint32
+	MaxMessagesCount *uint32
+	MaxStorageBytes  *uint64
+}
+
 type AccountDTO struct {
 	ID        string
 	Name      string
@@ -53,4 +63,8 @@ type ManagedStorage interface {
 	RemoveFlag(ctx context.Context, accountName, folderPath string, ids []string, flag string) error
 	AddFlag(ctx context.Context, accountName, folderPath string, ids []string, flag string) error
 	DumpMessage(ctx context.Context, accountName, folderPath string, id string) (io.ReadCloser, error)
+
+	GetQuotaInfo(ctx context.Context, accountName string) (QuotaUsage, QuotaInfo, error)
+	SetAccountMaxMessages(ctx context.Context, username string, limit *uint32) error
+	SetAccountMaxStorageBytes(ctx context.Context, username string, limit *uint64) error
 }

@@ -107,7 +107,7 @@ func (s *Switch) Lookup(ctx context.Context, str string) (string, bool, error) {
 func (s *Switch) LookupMulti(ctx context.Context, str string) ([]string, error) {
 	var results []string
 	for _, c := range s.cases {
-		res, ok, err := c.table.Lookup(ctx, str)
+		_, ok, err := c.table.Lookup(ctx, str)
 		if err != nil {
 			return nil, err
 		}

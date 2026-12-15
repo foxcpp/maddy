@@ -259,6 +259,75 @@ or other buffering takes effect.`,
 					},
 				},
 				{
+					Name:  "quota",
+					Usage: "Messages quota management and usage info",
+					Subcommands: []*cli.Command{
+						{
+							Name:      "info",
+							Usage:     "Show quota info for an account",
+							ArgsUsage: "ACCOUNT",
+							Flags: []cli.Flag{
+								&cli.StringFlag{
+									Name:    "cfg-block",
+									Usage:   "Module configuration block to use",
+									EnvVars: []string{"MADDY_CFGBLOCK"},
+									Value:   "local_mailboxes",
+								},
+							},
+							Action: func(ctx *cli.Context) error {
+								be, err := openStorage(ctx)
+								if err != nil {
+									return err
+								}
+								defer ctl.CloseIfNeeded(be)
+								return quotaInfo(be, ctx)
+							},
+						},
+						{
+							Name:      "max-storage-bytes",
+							Usage:     "Set max storage bytes for an account",
+							ArgsUsage: "ACCOUNT NUMBER|unlimited",
+							Flags: []cli.Flag{
+								&cli.StringFlag{
+									Name:    "cfg-block",
+									Usage:   "Module configuration block to use",
+									EnvVars: []string{"MADDY_CFGBLOCK"},
+									Value:   "local_mailboxes",
+								},
+							},
+							Action: func(ctx *cli.Context) error {
+								be, err := openStorage(ctx)
+								if err != nil {
+									return err
+								}
+								defer ctl.CloseIfNeeded(be)
+								return quotaMaxStorageBytes(be, ctx)
+							},
+						},
+						{
+							Name:      "max-messages-count",
+							Usage:     "Set max messages count for an account",
+							ArgsUsage: "ACCOUNT NUMBER|unlimited",
+							Flags: []cli.Flag{
+								&cli.StringFlag{
+									Name:    "cfg-block",
+									Usage:   "Module configuration block to use",
+									EnvVars: []string{"MADDY_CFGBLOCK"},
+									Value:   "local_mailboxes",
+								},
+							},
+							Action: func(ctx *cli.Context) error {
+								be, err := openStorage(ctx)
+								if err != nil {
+									return err
+								}
+								defer ctl.CloseIfNeeded(be)
+								return quotaMaxStorageBytes(be, ctx)
+							},
+						},
+					},
+				},
+				{
 					Name:  "messages",
 					Usage: "Messages management",
 					Subcommands: []*cli.Command{
@@ -513,8 +582,6 @@ func openStorage(ctx *cli.Context) (storage.ManagedStorage, error) {
 		if err := updStore.EnableUpdatePipe(updatepipe.ModePush); err != nil && !errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintf(os.Stderr, "Failed to initialize update pipe, do not remove messages from folders open by clients: %v\n", err)
 		}
-	} else {
-		fmt.Fprintf(os.Stderr, "No update pipe support, do not remove messages from folders open by clients\n")
 	}
 
 	return &managedStorage{ManagedStorage: store, started: started}, nil

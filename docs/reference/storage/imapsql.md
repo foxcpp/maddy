@@ -1,4 +1,4 @@
-# SQL-indexed storage (version 1)
+# imapsql storage (version 1, legacy)
 
 The imapsql module implements database for IMAP index and message
 metadata using SQL-based relational database.
