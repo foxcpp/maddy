@@ -33,11 +33,11 @@ func New(c *container.C, _, name string) (module.Module, error) {
 	}, nil
 }
 
-func (db *Store) Configure(inlineArgs []string, cfg *config.Map) error {
+func (s *Store) Configure(inlineArgs []string, cfg *config.Map) error {
 	switch len(inlineArgs) {
 	case 0:
 	case 1:
-		db.path = inlineArgs[0]
+		s.path = inlineArgs[0]
 	default:
 		return errors.New("fs: too many arguments")
 	}
@@ -46,29 +46,31 @@ func (db *Store) Configure(inlineArgs []string, cfg *config.Map) error {
 		return err
 	}
 
-	if len(db.path) == 0 {
+	if len(s.path) == 0 {
 		return errors.New("fs: missing required directive 'path'")
 	}
 
-	if !filepath.IsAbs(db.path) {
-		db.path = filepath.Join(config.RuntimeDirectory, db.path)
+	if !filepath.IsAbs(s.path) {
+		s.path = filepath.Join(config.RuntimeDirectory, s.path)
 	}
 
-	if err := os.MkdirAll(db.path, 0600); err != nil {
+	s.log.Println("using directory at", s.path)
+
+	if err := os.MkdirAll(s.path, 0700); err != nil {
 		return err
 	}
 
 	var err error
-	db.Locker, err = maddystorage.NewFSLocker(db.path)
+	s.Locker, err = maddystorage.NewFSLocker(s.path)
 	return err
 }
 
-func (db *Store) Name() string {
+func (s *Store) Name() string {
 	return modName
 }
 
-func (db *Store) InstanceName() string {
-	return db.name
+func (s *Store) InstanceName() string {
+	return s.name
 }
 
 func init() {

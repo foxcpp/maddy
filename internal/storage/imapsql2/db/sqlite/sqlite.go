@@ -71,6 +71,8 @@ func (db *DB) Configure(inlineArgs []string, cfg *config.Map) error {
 		db.path = filepath.Join(config.StateDirectory, db.path)
 	}
 
+	db.log.Println("using sqlite db at", db.path)
+
 	var err error
 	db.db, err = maddystorage.NewSQLite(db.path, db.cfg)
 	return err

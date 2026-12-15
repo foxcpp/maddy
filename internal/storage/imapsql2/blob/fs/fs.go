@@ -54,7 +54,9 @@ func (s *Store) Configure(inlineArgs []string, cfg *config.Map) error {
 		s.path = filepath.Join(config.StateDirectory, s.path)
 	}
 
-	if err := os.MkdirAll(s.path, 0600); err != nil {
+	s.log.Println("using directory at", s.path)
+
+	if err := os.MkdirAll(s.path, 0700); err != nil {
 		return err
 	}
 
