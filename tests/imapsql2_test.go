@@ -39,7 +39,7 @@ import (
 func TestImapsql2Delivery(tt *testing.T) {
 	tt.Parallel()
 	t := tests.NewT(tt)
-
+	t.AllowFDSharing()
 	t.DNS(nil)
 	t.Port("imap")
 	t.Port("smtp")
@@ -49,14 +49,14 @@ func TestImapsql2Delivery(tt *testing.T) {
 			blob fs messages
 		}
 
-		imap2 tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
 			storage &test_store
 		}
 
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 

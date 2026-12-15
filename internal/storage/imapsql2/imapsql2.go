@@ -190,10 +190,6 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 	return nil
 }
 
-func (store *Storage) Stop() error {
-	return nil
-}
-
 type blobStoreAdapter struct {
 	blobStore module.BlobStore
 }

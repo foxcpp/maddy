@@ -75,6 +75,8 @@ type T struct {
 	allowFDSharing bool
 	extraFD        []*os.File
 	fdNames        []string
+
+	serverNoLog bool
 }
 
 func NewT(t *testing.T) *T {
@@ -352,6 +354,10 @@ func (t *T) RunCLI(args ...string) (string, error) {
 	return stdout.String(), nil
 }
 
+func (t *T) DisableServerLog() {
+	t.serverNoLog = true
+}
+
 // Run completes the configuration of test environment and starts the test server.
 //
 // T.Close should be called by the end of test to release any resources and
@@ -382,7 +388,9 @@ func (t *T) Run(waitListeners int) {
 		for scnr.Scan() {
 			line := scnr.Text()
 
-			t.Log("maddy:", line)
+			if !t.serverNoLog {
+				t.Log("maddy:", line)
+			}
 
 			if strings.HasPrefix(line, "server started") {
 				serverStarted <- true

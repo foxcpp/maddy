@@ -108,6 +108,7 @@ require (
 	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
+	github.com/foxcpp/go-imaptest v0.0.0-20261212191331-27691493059c // indirect
 	github.com/foxcpp/go-mimeiter v0.0.0-20261213064540-31ee7dbd0f15 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect

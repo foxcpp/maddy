@@ -42,8 +42,9 @@ import (
 	"os"
 	"testing"
 
-	_ "github.com/foxcpp/maddy"                  // To register run command
-	_ "github.com/foxcpp/maddy/internal/cli/ctl" // To register other CLI commands.
+	_ "github.com/foxcpp/maddy"                          // To register run command
+	_ "github.com/foxcpp/maddy/internal/cli/ctl"         // To register other CLI commands.
+	_ "github.com/foxcpp/maddy/internal/cli/ctl/storage" // To register other CLI commands.
 
 	maddycli "github.com/foxcpp/maddy/internal/cli"
 )

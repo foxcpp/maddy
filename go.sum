@@ -162,6 +162,8 @@ github.com/foxcpp/go-imap-sql v0.5.1-0.20261119174242-5c81a59c5465 h1:LjAkdfbz0R
 github.com/foxcpp/go-imap-sql v0.5.1-0.20261119174242-5c81a59c5465/go.mod h1:iR96aDTxZQ2BeiqmDS1h8hJCRaO4CfydGyGP6Si21vs=
 github.com/foxcpp/go-imap/v2 v2.0.0-20261203043144-3bd0fc5db437 h1:qbVAUbtii/CmZbRnJZSH2cmqdVDNUYunDM9v/Ae1GMM=
 github.com/foxcpp/go-imap/v2 v2.0.0-20261203043144-3bd0fc5db437/go.mod h1:dhoFe2Q0PwLrMD7oZw8ODuaD0vLYPe5uj2wcOMnvh48=
+github.com/foxcpp/go-imaptest v0.0.0-20261212191331-27691493059c h1:CUFLMWZ1xENSiB76Nvc+/xafS7S141sbm2ibkO+2n3Q=
+github.com/foxcpp/go-imaptest v0.0.0-20261212191331-27691493059c/go.mod h1:WH51l1l72jtTb/Afz2kQ9EWcL2yWlrP02P45CDQLs00=
 github.com/foxcpp/go-mimeiter v0.0.0-20261213064540-31ee7dbd0f15 h1:Xg/bdAFysihH5wOYlhoZE1SG7DLhAWU2yhIl72x4TgE=
 github.com/foxcpp/go-mimeiter v0.0.0-20261213064540-31ee7dbd0f15/go.mod h1:jzzZRWk2jPZ2GuhWoDDrf7Yj/fH2lq61sbSEnFtLaas=
 github.com/foxcpp/go-mockdns v0.0.0-20191216195825-5eabd8dbfe1f/go.mod h1:tPg4cp4nseejPd+UKxtCVQ2hUxNTZ7qQZJa7CLriIeo=
