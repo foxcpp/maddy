@@ -335,6 +335,7 @@ func (t *T) MustRunCLI(args ...string) string {
 func (t *T) RunCLI(args ...string) (string, error) {
 	t.ensureCanRun()
 	cmd := t.buildCmd(args...)
+	cmd.ExtraFiles = nil // FD sharing not used for CLI processes.
 
 	var stderr, stdout bytes.Buffer
 	cmd.Stderr = &stderr
