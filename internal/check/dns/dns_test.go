@@ -77,6 +77,23 @@ func TestRequireMatchingRDNS(t *testing.T) {
 	test("example.com.", "example.org.", true)
 }
 
+func TestRequireMatchingRDNSLoopback(t *testing.T) {
+	for _, ip := range []net.IP{net.IPv4(127, 0, 0, 1), net.ParseIP("::1")} {
+		res := requireMatchingRDNS(check.StatelessCheckContext{
+			MsgMeta: &module.MsgMetadata{
+				Conn: &module.ConnState{
+					RemoteAddr: &net.TCPAddr{IP: ip, Port: 55555},
+					Hostname:   "localhost",
+				},
+			},
+			Logger: testutils.Logger(t, "require_matching_rdns"),
+		})
+		if res.Reason != nil {
+			t.Errorf("loopback client %s: unexpected failure: %v", ip, res.Reason)
+		}
+	}
+}
+
 func TestRequireMXRecord(t *testing.T) {
 	test := func(mailFrom, mxDomain string, mx []net.MX, fail bool) {
 		res := requireMXRecord(check.StatelessCheckContext{
