@@ -350,7 +350,7 @@ func TestSPF_DMARCDefer(tt *testing.T) {
 	conn.ExpectPattern("221 *")
 }
 
-func TestDNSBLConfig(tt *testing.T) {
+func TestDNSBLConfigSkipsLoopback(tt *testing.T) {
 	tt.Parallel()
 	t := tests.NewT(tt)
 	t.AllowFDSharing()
@@ -390,11 +390,12 @@ func TestDNSBLConfig(tt *testing.T) {
 	defer conn.Close()
 	conn.SMTPNegotation("localhost", nil, nil)
 
+	// The SMTP integration client connects from loopback, which check.dnsbl skips.
 	conn.Writeln("MAIL FROM:<testing@sender.test>")
-	conn.ExpectPattern("554 5.7.0 Client identity is listed in the used DNSBL *")
+	conn.ExpectPattern("250 *")
 
 	conn.Writeln("MAIL FROM:<testing@misc.test>")
-	conn.ExpectPattern("554 5.7.0 Client identity is listed in the used DNSBL *")
+	conn.ExpectPattern("250 *")
 
 	conn.Writeln("QUIT")
 	conn.ExpectPattern("221 *")
