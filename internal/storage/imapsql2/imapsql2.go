@@ -212,4 +212,5 @@ func (bs blobStoreAdapter) Delete(ctx context.Context, path string) error {
 
 func init() {
 	modules.Register(modName, New)
+	modules.Register("target.imapsql2", New)
 }

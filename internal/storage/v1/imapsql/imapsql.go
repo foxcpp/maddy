@@ -44,6 +44,7 @@ import (
 	"github.com/emersion/go-imap/backend"
 	mess "github.com/foxcpp/go-imap-mess"
 	imapsql "github.com/foxcpp/go-imap-sql"
+	"github.com/foxcpp/go-imap-sql/imap2"
 	"github.com/foxcpp/maddy/framework/config"
 	modconfig "github.com/foxcpp/maddy/framework/config/module"
 	"github.com/foxcpp/maddy/framework/container"
@@ -64,6 +65,7 @@ const modName = "storage.v1.imapsql"
 
 type Storage struct {
 	Back     *imapsql.Backend
+	Back2    *imap2.Backend
 	instName string
 	log      *log.Logger
 
@@ -299,6 +301,9 @@ func (store *Storage) Start() error {
 	if err != nil {
 		return fmt.Errorf("imapsql: %s", err)
 	}
+
+	store.Back2 = imap2.New(store.Back)
+
 	return nil
 }
 

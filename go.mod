@@ -21,7 +21,7 @@ require (
 	github.com/foxcpp/go-imap-i18nlevel v0.0.0-20200208001533-d6ec88553005
 	github.com/foxcpp/go-imap-mess v0.0.0-20261103192234-6bb314614a44
 	github.com/foxcpp/go-imap-namespace v0.0.0-20200802091432-08496dd8e0ed
-	github.com/foxcpp/go-imap-sql v0.5.1-0.20261119174242-5c81a59c5465
+	github.com/foxcpp/go-imap-sql v0.5.1-0.20261214133357-6122d563c287
 	github.com/foxcpp/go-mockdns v1.3.0
 	github.com/foxcpp/go-mtasts v0.0.0-20261026071820-d380f1fa8aa1
 	github.com/foxcpp/maddy-storage v0.0.0-20261216202658-b2c938f983eb
