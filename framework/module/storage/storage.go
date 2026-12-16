@@ -8,8 +8,10 @@ import (
 )
 
 type Session interface {
-	imapserver.Session
+	imapserver.SessionIMAP4rev2
 	imapserver.SessionUnauthenticate
+	imapserver.SessionAppendLimit
+	imapserver.SessionQuota
 	SetAccount(ctx context.Context, accountID string) error
 	UnsetAccountID(ctx context.Context) error
 }
