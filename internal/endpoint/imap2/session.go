@@ -24,7 +24,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapserver"
 	"github.com/emersion/go-sasl"
 	"github.com/foxcpp/maddy/framework/module"
@@ -38,92 +37,61 @@ func (endp *Endpoint) NewSession(conn *imapserver.Conn) (imapserver.Session, *im
 		return nil, nil, err
 	}
 
-	return &session{
-		Session: storageSession,
-		conn:    conn,
-		endp:    endp,
-	}, data, nil
+	storageSession.SetLoginCallback(func(ctx context.Context, username, password string) error {
+		return endp.Login(storageSession, username, password)
+	})
+
+	storageSession = storageSession.WithSASL(endp.saslAuth.SASLMechanisms(), func(mech string) (sasl.Server, error) {
+		return endp.Authenticate(storageSession, mech)
+	}).(storage.Session)
+
+	return storageSession, data, nil
 }
 
-var _ storage.Session = (*session)(nil)
-var _ imapserver.SessionAppendLimit = (*session)(nil)
-var _ imapserver.SessionMove = (*session)(nil)
-var _ imapserver.SessionNamespace = (*session)(nil)
-
-type session struct {
-	storage.Session
-	conn *imapserver.Conn
-	endp *Endpoint
-
-	authUsername string
-}
-
-func (s *session) Login(username, password string) error {
+func (endp *Endpoint) Login(session storage.Session, username, password string) error {
 	// saslAuth handles AuthMap calling.
-	err := s.endp.saslAuth.AuthPlain(s.authContext(), username, password)
+	err := endp.saslAuth.AuthPlain(endp.authContext(session.Conn()), username, password)
 	if err != nil {
-		s.endp.log.Error("authentication failed", err,
-			"username", username, "src_ip", s.conn.NetConn().RemoteAddr())
+		endp.log.Error("authentication failed", err,
+			"username", username, "src_ip", session.Conn().NetConn().RemoteAddr())
 		return imapserver.ErrAuthFailed
 	}
 
-	storageUsername, err := s.endp.usernameForStorage(context.TODO(), username)
+	storageUsername, err := endp.usernameForStorage(context.TODO(), username)
 	if err != nil {
 		if errors.Is(err, imapserver.ErrAuthFailed) {
 			return err
 		}
-		s.endp.log.Error("authentication failed due to an internal error", err,
-			"username", username, "src_ip", s.conn.NetConn().RemoteAddr())
+		endp.log.Error("authentication failed due to an internal error", err,
+			"username", username, "src_ip", session.Conn().NetConn().RemoteAddr())
 		return fmt.Errorf("internal server error")
 	}
 
-	s.authUsername = username
-	return s.SetAccount(context.TODO(), storageUsername)
+	return session.SetAccount(context.TODO(), storageUsername)
 }
 
-func (s *session) AuthenticateMechanisms() []string {
-	return s.endp.saslAuth.SASLMechanisms()
-}
-
-func (s *session) authContext() *module.AuthContext {
+func (endp *Endpoint) authContext(conn *imapserver.Conn) *module.AuthContext {
 	// saslAuth handles AuthMap calling.
 	var tlsState *tls.ConnectionState
-	if tlsConn, ok := s.conn.NetConn().(*tls.Conn); ok {
+	if tlsConn, ok := conn.NetConn().(*tls.Conn); ok {
 		tlsState = new(tlsConn.ConnectionState())
 	}
 
 	return &module.AuthContext{
 		Service:    "IMAP",
-		LocalAddr:  s.conn.NetConn().LocalAddr(),
-		RemoteAddr: s.conn.NetConn().RemoteAddr(),
+		LocalAddr:  conn.NetConn().LocalAddr(),
+		RemoteAddr: conn.NetConn().RemoteAddr(),
 		TLS:        tlsState,
 		ProxiedTLS: nil,
 	}
 }
 
-func (s *session) Authenticate(mech string) (sasl.Server, error) {
-	srv := s.endp.saslAuth.CreateSASL(
-		mech, (*auth.SASLContext)(s.authContext()),
+func (endp *Endpoint) Authenticate(session storage.Session, mech string) (sasl.Server, error) {
+	srv := endp.saslAuth.CreateSASL(
+		mech, (*auth.SASLContext)(endp.authContext(session.Conn())),
 		func(identity string, data auth.ContextData) error {
-			return s.SetAccount(context.TODO(), identity)
+			return session.SetAccount(context.TODO(), identity)
 		},
 	)
 	return srv, nil
-}
-
-func (s *session) Unauthenticate() error {
-	s.authUsername = ""
-	return s.UnsetAccountID(context.TODO())
-}
-
-func (s *session) AppendLimit() uint32 {
-	return s.Session.(imapserver.SessionAppendLimit).AppendLimit()
-}
-
-func (s *session) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string) error {
-	return s.Session.(imapserver.SessionMove).Move(w, numSet, dest)
-}
-
-func (s *session) Namespace() (*imap.NamespaceData, error) {
-	return s.Session.(imapserver.SessionNamespace).Namespace()
 }
