@@ -24,7 +24,7 @@ require (
 	github.com/foxcpp/go-imap-sql v0.5.1-0.20261119174242-5c81a59c5465
 	github.com/foxcpp/go-mockdns v1.3.0
 	github.com/foxcpp/go-mtasts v0.0.0-20261026071820-d380f1fa8aa1
-	github.com/foxcpp/maddy-storage v0.0.0-20261214132115-9f035a83ce02
+	github.com/foxcpp/maddy-storage v0.0.0-20261216124349-65b2ac4b527b
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/golang-jwt/jwt/v5 v5.3.1

@@ -179,6 +179,8 @@ github.com/foxcpp/libdns-leaseweb v0.4.1-0.20261105063010-23a1ca46b0f6 h1:4FwRok
 github.com/foxcpp/libdns-leaseweb v0.4.1-0.20261105063010-23a1ca46b0f6/go.mod h1:Pkjw7OAq6HWqMwE85gYBQLJdl3tDbdkiuUxCgbb8PJE=
 github.com/foxcpp/maddy-storage v0.0.0-20261214132115-9f035a83ce02 h1:m6QXyZ+2SdCeNZf9ixiZRr2m+GLQcf7daNATAWNGYQg=
 github.com/foxcpp/maddy-storage v0.0.0-20261214132115-9f035a83ce02/go.mod h1:4fgJpGXtquNpKgOvIPEKNdAFVX29PR+++tChTJ3+9tw=
+github.com/foxcpp/maddy-storage v0.0.0-20261216124349-65b2ac4b527b h1:86Ck+R9gE0rj9zBcu0v0/DWTtsQOnWby1ITBTkYJFpU=
+github.com/foxcpp/maddy-storage v0.0.0-20261216124349-65b2ac4b527b/go.mod h1:4fgJpGXtquNpKgOvIPEKNdAFVX29PR+++tChTJ3+9tw=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
