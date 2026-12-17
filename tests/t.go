@@ -529,13 +529,21 @@ func (t *T) ConnUnnamed(port uint16) Conn {
 		t.Fatal("Could not connect, is server listening?", err)
 	}
 
-	return Conn{
+	c := Conn{
 		T:            t,
 		WriteTimeout: 1 * time.Second,
 		ReadTimeout:  15 * time.Second,
 		Conn:         conn,
 		Scanner:      bufio.NewScanner(conn),
 	}
+
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, net.ErrClosed) {
+			t.Log("Conn close failed:", err)
+		}
+	})
+
+	return c
 }
 
 func (t *T) Conn(portName string) Conn {
@@ -627,12 +635,23 @@ func (t *T) IMAP(portName string) (*imapclient.Client, *UnilateralCollector) {
 			NotificationOverflow: uc.OnNotificationOverflow,
 		},
 	})
+	t.Cleanup(func() {
+		if err := cl.Close(); err != nil {
+			t.Log("IMAP close failed:", err)
+		}
+	})
 	return cl, uc
 }
 
 func (t *T) SMTP(portName string) *smtp.Client {
 	conn := t.NetConn(portName)
-	return smtp.NewClient(conn)
+	cl := smtp.NewClient(conn)
+	t.Cleanup(func() {
+		if err := cl.Close(); err != nil {
+			t.Log("SMTP close failed:", err)
+		}
+	})
+	return cl
 }
 
 func (t *T) Subtest(name string, f func(t *T)) {
