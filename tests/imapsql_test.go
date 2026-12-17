@@ -1,4 +1,4 @@
-//go:build integration
+//go:build integration && !no_imap1
 
 /*
 Maddy Mail Server - Composable all-in-one email server.

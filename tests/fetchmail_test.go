@@ -1,5 +1,4 @@
-//go:build integration
-// +build integration
+//go:build integration && !no_imap1
 
 /*
 Maddy Mail Server - Composable all-in-one mail server.
@@ -24,7 +23,6 @@ package tests_test
 import (
 	"bytes"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -34,12 +32,6 @@ import (
 	"github.com/foxcpp/maddy/internal/testutils"
 	"github.com/foxcpp/maddy/tests"
 )
-
-var FetchmailExecutable string
-
-func init() {
-	flag.StringVar(&FetchmailExecutable, "integration.fetchmail", "fetchmail", "path to fetchmail executable for interop tests")
-}
 
 func TestFetchmailIMAPDownload(tt *testing.T) {
 	tt.Parallel()

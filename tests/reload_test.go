@@ -109,12 +109,12 @@ func TestImapStorageSwitch(tt *testing.T) {
 	t.Port("smtp")
 	t.Port("imap")
 	t.Config(`
-		storage.imapsql test_store {
-			driver sqlite3
-			dsn imapsql.db
+		storage.imapsql2 test_store {
+			db sqlite imapsql.db
+			blob fs messages
 		}
 
-		imap {env:TEST_ENDPOINT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
@@ -163,12 +163,12 @@ func TestImapStorageSwitch(tt *testing.T) {
 	conn1.ExpectPattern("2*") // Goes to storage 1
 
 	t.Config(`
-		storage.imapsql test_store {
-			driver sqlite3
-			dsn imapsql2.db
+		storage.imapsql2 test_store {
+			db sqlite imapsql2.db
+			blob fs messages
 		}
 
-		imap {env:TEST_ENDPOINT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy

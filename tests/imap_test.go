@@ -1,5 +1,4 @@
-//go:build integration && cgo && !nosqlite3
-// +build integration,cgo,!nosqlite3
+//go:build integration && cgo && !nosqlite3 && !no_imap1
 
 package tests_test
 

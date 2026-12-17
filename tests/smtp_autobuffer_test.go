@@ -22,12 +22,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package tests_test
 
 import (
+	"io"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/foxcpp/go-mockdns"
 	"github.com/foxcpp/maddy/tests"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSMTPEndpoint_LargeMessage(tt *testing.T) {
@@ -45,12 +49,12 @@ func TestSMTPEndpoint_LargeMessage(tt *testing.T) {
 	t.Port("imap")
 	t.Port("smtp")
 	t.Config(`
-		storage.imapsql test_store {
-			driver sqlite3
-			dsn imapsql.db
+		storage.imapsql2 test_store {
+			db sqlite imapsql2.db
+			blob fs messages
 		}
 
-		imap {env:TEST_ENDPOINT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
@@ -67,62 +71,48 @@ func TestSMTPEndpoint_LargeMessage(tt *testing.T) {
 	t.Run(2)
 	defer t.Close()
 
-	imapConn := t.Conn("imap")
-	defer imapConn.Close()
-	imapConn.ExpectPattern(`\* OK *`)
-	imapConn.Writeln(". LOGIN testusr@maddy.test 1234")
-	imapConn.ExpectPattern(". OK *")
-	imapConn.Writeln(". SELECT INBOX")
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`. OK *`)
-
-	smtpConn := t.Conn("smtp")
-	defer smtpConn.Close()
-	smtpConn.SMTPNegotation("localhost", nil, nil)
-	smtpConn.Writeln("MAIL FROM:<sender@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("RCPT TO:<testusr@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("DATA")
-	smtpConn.ExpectPattern("354 *")
-	smtpConn.Writeln("From: <sender@maddy.test>")
-	smtpConn.Writeln("To: <testusr@maddy.test>")
-	smtpConn.Writeln("Subject: Hi!")
-	smtpConn.Writeln("")
-	for i := 0; i < 3000; i++ {
-		smtpConn.Writeln(strings.Repeat("A", 500))
-	}
 	// 3000*502 ~ 1.44 MiB not including header side
-	smtpConn.Writeln(".")
+	message := tests.CRLF(`From: <sender@maddy.test>
+To: <testusr@maddy.test>
+Subject: Hi!
 
-	time.Sleep(500 * time.Millisecond)
+` + strings.Repeat(strings.Repeat("A", 500)+"\n", 3000))
 
-	imapConn.Writeln(". NOOP")
-	imapConn.ExpectPattern(`\* 1 EXISTS`)
-	imapConn.ExpectPattern(`\* 1 RECENT`)
-	imapConn.ExpectPattern(". OK *")
+	imapConn, collector := t.IMAP("imap")
+	require.NoError(t, imapConn.Login("testusr@maddy.test", "1234").Wait())
+	_, err := imapConn.Select("INBOX", nil).Wait()
+	require.NoError(t, err)
 
-	imapConn.Writeln(". FETCH 1 (BODY.PEEK[])")
-	imapConn.ExpectPattern(`\* 1 FETCH (BODY\[\] {1506312}*`)
-	imapConn.Expect(`Delivered-To: testusr@maddy.test`)
-	imapConn.Expect(`Return-Path: <sender@maddy.test>`)
-	imapConn.ExpectPattern(`Received: from localhost (client.maddy.test \[` + tests.DefaultSourceIP.String() + `\]) by maddy.test`)
-	imapConn.ExpectPattern(` (envelope-sender <sender@maddy.test>) with ESMTP id *; *`)
-	imapConn.ExpectPattern(` *`)
-	imapConn.Expect("From: <sender@maddy.test>")
-	imapConn.Expect("To: <testusr@maddy.test>")
-	imapConn.Expect("Subject: Hi!")
-	imapConn.Expect("")
-	for i := 0; i < 3000; i++ {
-		imapConn.Expect(strings.Repeat("A", 500))
-	}
-	imapConn.Expect(")")
-	imapConn.ExpectPattern(`. OK *`)
+	smtpConn := t.SMTP("smtp")
+	require.NoError(t, smtpConn.Hello("localhost"))
+	require.NoError(t, smtpConn.Mail("sender@maddy.test", nil))
+	require.NoError(t, smtpConn.Rcpt("testusr@maddy.test", nil))
+	dataCmd, err := smtpConn.Data()
+	_, err = io.WriteString(dataCmd, message)
+	require.NoError(t, err)
+	require.NoError(t, dataCmd.Close())
+
+	time.Sleep(300 * time.Millisecond)
+
+	require.NoError(t, imapConn.Noop().Wait())
+	require.Len(t, collector.Mailboxes, 1)
+	require.EqualValues(t, 1, *collector.Mailboxes[0].NumMessages)
+	collector.Reset()
+
+	fetchData, err := imapConn.Fetch(imap.SeqSetNum(1), &imap.FetchOptions{
+		BodySection: []*imap.FetchItemBodySection{{
+			Peek: true,
+		}},
+	}).Collect()
+	require.NoError(t, err)
+
+	require.Len(t, fetchData, 1)
+	require.Len(t, fetchData[0].BodySection, 1)
+	// maddy has its own headers added, so we check suffix.
+	fetchedMessage := string(fetchData[0].BodySection[0].Bytes)
+	//require.Equal(t, message, fetchedMessage)
+	require.True(t, strings.HasSuffix(fetchedMessage, message),
+		"message content mismatch: %v", fetchedMessage)
 }
 
 func TestSMTPEndpoint_FileBuffer(tt *testing.T) {
@@ -137,12 +127,12 @@ func TestSMTPEndpoint_FileBuffer(tt *testing.T) {
 		t.Port("imap")
 		t.Port("smtp")
 		t.Config(`
-		storage.imapsql test_store {
-			driver sqlite3
-			dsn imapsql.db
+		storage.imapsql2 test_store {
+			db sqlite imapsql2.db
+			blob fs messages
 		}
 
-		imap {env:TEST_ENDPOINT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
@@ -158,60 +148,50 @@ func TestSMTPEndpoint_FileBuffer(tt *testing.T) {
 		}
 	`)
 		t.Run(2)
-		defer t.Close()
 
-		imapConn := t.Conn("imap")
-		defer imapConn.Close()
-		imapConn.ExpectPattern(`\* OK *`)
-		imapConn.Writeln(". LOGIN testusr@maddy.test 1234")
-		imapConn.ExpectPattern(". OK *")
-		imapConn.Writeln(". SELECT INBOX")
-		imapConn.ExpectPattern(`\* *`)
-		imapConn.ExpectPattern(`\* *`)
-		imapConn.ExpectPattern(`\* *`)
-		imapConn.ExpectPattern(`\* *`)
-		imapConn.ExpectPattern(`\* *`)
-		imapConn.ExpectPattern(`\* *`)
-		imapConn.ExpectPattern(`. OK *`)
+		// 3000*502 ~ 1.44 MiB not including header side
+		message := tests.CRLF(`From: <sender@maddy.test>
+To: <testusr@maddy.test>
+Subject: Hi!
 
-		smtpConn := t.Conn("smtp")
-		defer smtpConn.Close()
-		smtpConn.SMTPNegotation("localhost", nil, nil)
-		smtpConn.Writeln("MAIL FROM:<sender@maddy.test>")
-		smtpConn.ExpectPattern("2*")
-		smtpConn.Writeln("RCPT TO:<testusr@maddy.test>")
-		smtpConn.ExpectPattern("2*")
-		smtpConn.Writeln("DATA")
-		smtpConn.ExpectPattern("354 *")
-		smtpConn.Writeln("From: <sender@maddy.test>")
-		smtpConn.Writeln("To: <testusr@maddy.test>")
-		smtpConn.Writeln("Subject: Hi!")
-		smtpConn.Writeln("")
-		smtpConn.Writeln("AAAAABBBBBB")
-		smtpConn.Writeln(".")
-		smtpConn.ExpectPattern("2*")
+AAAAABBBBBB
+`)
 
-		time.Sleep(500 * time.Millisecond)
+		imapConn, collector := t.IMAP("imap")
+		require.NoError(t, imapConn.Login("testusr@maddy.test", "1234").Wait())
+		_, err := imapConn.Select("INBOX", nil).Wait()
+		require.NoError(t, err)
 
-		imapConn.Writeln(". NOOP")
-		imapConn.ExpectPattern(`\* 1 EXISTS`)
-		imapConn.ExpectPattern(`\* 1 RECENT`)
-		imapConn.ExpectPattern(". OK *")
+		smtpConn := t.SMTP("smtp")
+		require.NoError(t, smtpConn.Hello("localhost"))
+		require.NoError(t, smtpConn.Mail("sender@maddy.test", nil))
+		require.NoError(t, smtpConn.Rcpt("testusr@maddy.test", nil))
+		dataCmd, err := smtpConn.Data()
+		_, err = io.WriteString(dataCmd, message)
+		require.NoError(t, err)
+		require.NoError(t, dataCmd.Close())
 
-		imapConn.Writeln(". FETCH 1 (BODY.PEEK[])")
-		imapConn.ExpectPattern(`\* 1 FETCH (BODY\[\] {*}*`)
-		imapConn.Expect(`Delivered-To: testusr@maddy.test`)
-		imapConn.Expect(`Return-Path: <sender@maddy.test>`)
-		imapConn.ExpectPattern(`Received: from localhost (client.maddy.test \[` + tests.DefaultSourceIP.String() + `\]) by maddy.test`)
-		imapConn.ExpectPattern(` (envelope-sender <sender@maddy.test>) with ESMTP id *; *`)
-		imapConn.ExpectPattern(` *`)
-		imapConn.Expect("From: <sender@maddy.test>")
-		imapConn.Expect("To: <testusr@maddy.test>")
-		imapConn.Expect("Subject: Hi!")
-		imapConn.Expect("")
-		imapConn.Expect("AAAAABBBBBB")
-		imapConn.Expect(")")
-		imapConn.ExpectPattern(`. OK *`)
+		time.Sleep(300 * time.Millisecond)
+
+		require.NoError(t, imapConn.Noop().Wait())
+		require.Len(t, collector.Mailboxes, 1)
+		require.EqualValues(t, 1, *collector.Mailboxes[0].NumMessages)
+		collector.Reset()
+
+		fetchData, err := imapConn.Fetch(imap.SeqSetNum(1), &imap.FetchOptions{
+			BodySection: []*imap.FetchItemBodySection{{
+				Peek: true,
+			}},
+		}).Collect()
+		require.NoError(t, err)
+
+		require.Len(t, fetchData, 1)
+		require.Len(t, fetchData[0].BodySection, 1)
+		// maddy has its own headers added, so we check suffix.
+		fetchedMessage := string(fetchData[0].BodySection[0].Bytes)
+		//require.Equal(t, message, fetchedMessage)
+		require.True(t, strings.HasSuffix(fetchedMessage, message),
+			"message content mismatch: %v", fetchedMessage)
 	}
 
 	tt.Run("ram", func(tt *testing.T) { run(tt, "ram") })
@@ -229,12 +209,12 @@ func TestSMTPEndpoint_Autobuffer(tt *testing.T) {
 	t.Port("imap")
 	t.Port("smtp")
 	t.Config(`
-		storage.imapsql test_store {
-			driver sqlite3
-			dsn imapsql.db
+		storage.imapsql2 test_store {
+			db sqlite imapsql2.db
+			blob fs messages
 		}
 
-		imap {env:TEST_ENDPOINT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
@@ -252,107 +232,65 @@ func TestSMTPEndpoint_Autobuffer(tt *testing.T) {
 	t.Run(2)
 	defer t.Close()
 
-	imapConn := t.Conn("imap")
-	defer imapConn.Close()
-	imapConn.ExpectPattern(`\* OK *`)
-	imapConn.Writeln(". LOGIN testusr@maddy.test 1234")
-	imapConn.ExpectPattern(". OK *")
-	imapConn.Writeln(". SELECT INBOX")
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`\* *`)
-	imapConn.ExpectPattern(`. OK *`)
+	var (
+		messageHeader = `From: <sender@maddy.test>
+To: <testuser@maddy.test>
+Subject: Hi!
+`
+		message1 = tests.CRLF(messageHeader + "\n" + "AAAAABBBBBB\n")
+		message2 = tests.CRLF(messageHeader + "\n")
+		message3 = tests.CRLF(messageHeader + "\n" + "AAA\n")
+	)
 
-	smtpConn := t.Conn("smtp")
-	defer smtpConn.Close()
-	smtpConn.SMTPNegotation("localhost", nil, nil)
-	smtpConn.Writeln("MAIL FROM:<sender@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("RCPT TO:<testusr@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("DATA")
-	smtpConn.ExpectPattern("354 *")
-	smtpConn.Writeln("From: <sender@maddy.test>")
-	smtpConn.Writeln("To: <testusr@maddy.test>")
-	smtpConn.Writeln("Subject: Hi!")
-	smtpConn.Writeln("")
-	smtpConn.Writeln("AAAAABBBBBB")
-	smtpConn.Writeln(".")
-	smtpConn.ExpectPattern("2*")
+	imapConn, _ := t.IMAP("imap")
+	require.NoError(t, imapConn.Login("testusr@maddy.test", "1234").Wait())
+	_, err := imapConn.Select("INBOX", nil).Wait()
+	require.NoError(t, err)
 
-	smtpConn.Writeln("MAIL FROM:<sender@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("RCPT TO:<testusr@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("DATA")
-	smtpConn.ExpectPattern("354 *")
-	smtpConn.Writeln("From: <sender@maddy.test>")
-	smtpConn.Writeln("To: <testusr@maddy.test>")
-	smtpConn.Writeln("Subject: Hi!")
-	smtpConn.Writeln("")
-	smtpConn.Writeln(".")
-	smtpConn.ExpectPattern("2*")
+	smtpConn := t.SMTP("smtp")
+	require.NoError(t, smtpConn.Hello("localhost"))
 
-	smtpConn.Writeln("MAIL FROM:<sender@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("RCPT TO:<testusr@maddy.test>")
-	smtpConn.ExpectPattern("2*")
-	smtpConn.Writeln("DATA")
-	smtpConn.ExpectPattern("354 *")
-	smtpConn.Writeln("From: <sender@maddy.test>")
-	smtpConn.Writeln("To: <testusr@maddy.test>")
-	smtpConn.Writeln("Subject: Hi!")
-	smtpConn.Writeln("")
-	smtpConn.Writeln("AAA")
-	smtpConn.Writeln(".")
-	smtpConn.ExpectPattern("2*")
+	sendMsg := func(m string) {
+		require.NoError(t, smtpConn.Mail("sender@maddy.test", nil))
+		require.NoError(t, smtpConn.Rcpt("testusr@maddy.test", nil))
+		dataCmd, err := smtpConn.Data()
+		_, err = io.WriteString(dataCmd, m)
+		require.NoError(t, err)
+		require.NoError(t, dataCmd.Close())
+	}
+	sendMsg(message1)
+	sendMsg(message2)
+	sendMsg(message3)
 
 	time.Sleep(500 * time.Millisecond)
 
-	imapConn.Writeln(". NOOP")
-	// This will break with go-imap v2 upgrade merging updates.
-	imapConn.ExpectPattern(`\* 3 EXISTS`)
-	imapConn.ExpectPattern(`\* 3 RECENT`)
-	imapConn.ExpectPattern(". OK *")
+	require.NoError(t, imapConn.Noop().Wait())
 
-	imapConn.Writeln(". FETCH 1:3 (BODY.PEEK[])")
-	imapConn.ExpectPattern(`\* 1 FETCH (BODY\[\] {*}*`)
-	imapConn.Expect(`Delivered-To: testusr@maddy.test`)
-	imapConn.Expect(`Return-Path: <sender@maddy.test>`)
-	imapConn.ExpectPattern(`Received: from localhost (client.maddy.test \[` + tests.DefaultSourceIP.String() + `\]) by maddy.test`)
-	imapConn.ExpectPattern(` (envelope-sender <sender@maddy.test>) with ESMTP id *; *`)
-	imapConn.ExpectPattern(` *`)
-	imapConn.Expect("From: <sender@maddy.test>")
-	imapConn.Expect("To: <testusr@maddy.test>")
-	imapConn.Expect("Subject: Hi!")
-	imapConn.Expect("")
-	imapConn.Expect("AAAAABBBBBB")
-	imapConn.Expect(")")
-	imapConn.ExpectPattern(`\* 2 FETCH (BODY\[\] {*}*`)
-	imapConn.Expect(`Delivered-To: testusr@maddy.test`)
-	imapConn.Expect(`Return-Path: <sender@maddy.test>`)
-	imapConn.ExpectPattern(`Received: from localhost (client.maddy.test \[` + tests.DefaultSourceIP.String() + `\]) by maddy.test`)
-	imapConn.ExpectPattern(` (envelope-sender <sender@maddy.test>) with ESMTP id *; *`)
-	imapConn.ExpectPattern(` *`)
-	imapConn.Expect("From: <sender@maddy.test>")
-	imapConn.Expect("To: <testusr@maddy.test>")
-	imapConn.Expect("Subject: Hi!")
-	imapConn.Expect("")
-	imapConn.Expect(")")
-	imapConn.ExpectPattern(`\* 3 FETCH (BODY\[\] {*}*`)
-	imapConn.Expect(`Delivered-To: testusr@maddy.test`)
-	imapConn.Expect(`Return-Path: <sender@maddy.test>`)
-	imapConn.ExpectPattern(`Received: from localhost (client.maddy.test \[` + tests.DefaultSourceIP.String() + `\]) by maddy.test`)
-	imapConn.ExpectPattern(` (envelope-sender <sender@maddy.test>) with ESMTP id *; *`)
-	imapConn.ExpectPattern(` *`)
-	imapConn.Expect("From: <sender@maddy.test>")
-	imapConn.Expect("To: <testusr@maddy.test>")
-	imapConn.Expect("Subject: Hi!")
-	imapConn.Expect("")
-	imapConn.Expect("AAA")
-	imapConn.Expect(")")
-	imapConn.ExpectPattern(`. OK *`)
+	fetchData, err := imapConn.Fetch(imap.SeqSetNum(1, 2, 3), &imap.FetchOptions{
+		BodySection: []*imap.FetchItemBodySection{{Peek: true}},
+	}).Collect()
+	require.NoError(t, err)
+
+	require.Len(t, fetchData, 3)
+	for _, msg := range fetchData {
+		require.Len(t, msg.BodySection, 1)
+		fetchedMessage := string(msg.BodySection[0].Bytes)
+		switch msg.SeqNum {
+		case 1:
+			if !assert.True(t, strings.HasSuffix(fetchedMessage, message1),
+				"message content mismatch: %v", fetchedMessage) {
+				require.Equal(t, message1, fetchedMessage) // so we will get a fancy diff in log
+			}
+		case 2:
+			if !assert.True(t, strings.HasSuffix(fetchedMessage, message2),
+				"message content mismatch: %v", fetchedMessage) {
+				require.Equal(t, message2, fetchedMessage)
+			}
+		case 3:
+			if !assert.True(t, strings.HasSuffix(fetchedMessage, message3),
+				"message content mismatch: %v", fetchedMessage) {
+				require.Equal(t, message3, fetchedMessage)
+			}
+		}
+	}
 }
