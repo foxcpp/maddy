@@ -1,9 +1,9 @@
-# Per-account storage routing (storage.split)
+# Per-account storage routing (storage.switch)
 
-**NOTE:** `storage.split` is the new-style IMAP4rev2 storage
+**NOTE:** `storage.switch` is the IMAP4rev2 storage
 module that cannot be used with old imap (IMAP4rev1) endpoint.
 
-The storage.split allows using multiple independent storage modules
+The storage.switch allows using multiple independent storage modules
 for different accounts with one IMAP4rev2 endpoint.
 
 Each storage module is given a mapping name and then a table is defined
@@ -12,10 +12,10 @@ is particularly useful as a mapping table, as most storage modules
 also support table interface - they act as a membership check table
 containing account names mapped to empty strings.
 
-storage.split does not provide management API, therefore you need to use
+storage.switch does not provide management API, therefore you need to use
 underlying storage modules directly to create accounts and mailboxes.
 
-**Example:** Using split and table.switch to migrate imapsql
+**Example:** Using switch and table.switch to migrate imapsql
 to imapsql2 on per-account basis.
 ```
 storage.imapsql old_mailboxes {
@@ -28,7 +28,7 @@ storage.imapsql2 local_mailboxes {
 }
 
 imap2 ... {
-    storage split mapped_storage {
+    storage select {
         mapping switch {
             case new &local_mailboxes
             case old &old_mailboxes
@@ -43,13 +43,13 @@ imap2 ... {
 ```
 
 Note that default module should be specified if account auto-creation is enabled.
-storage.split will attempt to use 'default' module if neither of named ones match
+storage.switch will attempt to use 'default' module if neither of named ones match
 and will therefore cause it to auto-create account if configured to do so.
 
 ## Configuration directives
 
 ```
-storage.split {
+storage.switch {
     mapping ...
 
     named name storage_module
@@ -76,5 +76,5 @@ Default storage module to use if account name does not match
 any of the named ones.
 
 If there is no default module and account name does not match any of the
-named ones, storage.split will return "authentication failure" error for
+named ones, storage.switch will return "authentication failure" error for
 that account.

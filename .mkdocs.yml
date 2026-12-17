@@ -35,7 +35,7 @@ nav:
           - reference/storage/imap-filters.md
           - imapsql: reference/storage/imapsql.md
           - imapsql2 (EXPERIMENTAL): reference/storage/imapsql2.md
-          - reference/storage/split.md
+          - reference/storage/switch.md
           - Blob storage:
             - reference/blob/fs.md
             - reference/blob/s3.md

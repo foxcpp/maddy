@@ -1,4 +1,4 @@
-package split
+package _switch
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"github.com/foxcpp/maddy/internal/updatepipe"
 )
 
-const modName = "storage.split"
+const modName = "storage.switch"
 
 type split struct {
 	instName string

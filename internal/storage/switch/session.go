@@ -1,4 +1,4 @@
-package split
+package _switch
 
 import (
 	"context"

@@ -79,7 +79,7 @@ import (
 	_ "github.com/foxcpp/maddy/internal/storage/imapsql2/db/postgresql"
 	_ "github.com/foxcpp/maddy/internal/storage/imapsql2/db/sqlite"
 	_ "github.com/foxcpp/maddy/internal/storage/imapsql2/locker/flock"
-	_ "github.com/foxcpp/maddy/internal/storage/split"
+	_ "github.com/foxcpp/maddy/internal/storage/switch"
 	_ "github.com/foxcpp/maddy/internal/table"
 	_ "github.com/foxcpp/maddy/internal/table/file"
 	_ "github.com/foxcpp/maddy/internal/table/sql"
