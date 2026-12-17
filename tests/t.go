@@ -55,6 +55,7 @@ var (
 	DebugLog     bool
 	NoFDSharing  bool
 	ReleaseBuild bool
+	DelaySeconds int
 )
 
 type T struct {
@@ -270,6 +271,7 @@ func (t *T) buildCmd(additionalArgs ...string) *exec.Cmd {
 		args = append(args,
 			"-debug.smtpport", remoteSmtp,
 			"-debug.dnsoverride", t.dnsServ.LocalAddr().String(),
+			"-debug.delay", strconv.Itoa(DelaySeconds),
 		)
 	}
 
@@ -647,4 +649,5 @@ func init() {
 	flag.BoolVar(&DebugLog, "integration.debug", false, "pass -debug to maddy executable")
 	flag.BoolVar(&NoFDSharing, "integration.no-fd-sharing", false, "do not use FD sharing to reserve test ports")
 	flag.BoolVar(&ReleaseBuild, "integration.release", false, "executable is a release build without debugflags")
+	flag.IntVar(&DelaySeconds, "integration.delay", 0, "pass -debug.delay N to the server executable")
 }

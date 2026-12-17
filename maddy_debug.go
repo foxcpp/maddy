@@ -23,8 +23,18 @@ package maddy
 
 import (
 	_ "net/http/pprof"
+
+	maddycli "github.com/foxcpp/maddy/internal/cli"
+	"github.com/urfave/cli/v2"
 )
 
 func init() {
 	enableDebugFlags = true
+
+	maddycli.AddGlobalFlag(&cli.IntFlag{
+		Name:        "debug.delay",
+		Usage:       "delay server start",
+		Value:       0,
+		Destination: &startDelaySeconds,
+	})
 }

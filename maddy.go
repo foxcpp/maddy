@@ -28,6 +28,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/caddyserver/certmagic"
 	"github.com/foxcpp/maddy/framework/config"
@@ -78,6 +79,7 @@ import (
 	_ "github.com/foxcpp/maddy/internal/storage/imapsql2/db/postgresql"
 	_ "github.com/foxcpp/maddy/internal/storage/imapsql2/db/sqlite"
 	_ "github.com/foxcpp/maddy/internal/storage/imapsql2/locker/flock"
+	_ "github.com/foxcpp/maddy/internal/storage/split"
 	_ "github.com/foxcpp/maddy/internal/table"
 	_ "github.com/foxcpp/maddy/internal/table/file"
 	_ "github.com/foxcpp/maddy/internal/table/sql"
@@ -92,7 +94,8 @@ import (
 var (
 	Version = "go-build"
 
-	enableDebugFlags = false
+	enableDebugFlags  = false
+	startDelaySeconds int
 )
 
 func GetVersion() string {
@@ -276,6 +279,11 @@ func initDebug(c *cli.Context) {
 	}
 	if c.IsSet("debug.blockprofrate") {
 		runtime.SetBlockProfileRate(c.Int("debug.blockprofrate"))
+	}
+
+	if c.IsSet("debug.delay") {
+		log.Debugln("delaying server Run by", c.Int("debug.delay"), "seconds")
+		time.Sleep(time.Duration(c.Int("debug.delay")) * time.Second)
 	}
 }
 
