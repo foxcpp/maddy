@@ -91,9 +91,9 @@ func (s *split) EnableUpdatePipe(mode updatepipe.BackendMode) error {
 
 func (s *split) NewSession(ctx context.Context, conn *imapserver.Conn) (storage.Session, *imapserver.GreetingData, error) {
 	return &deferredSession{
-		s:       s,
-		conn:    conn,
-		Session: nil,
+		s:    s,
+		conn: conn,
+		S:    nil,
 	}, &imapserver.GreetingData{}, nil
 }
 
@@ -125,6 +125,7 @@ func (s *split) AvailableCaps() imap.CapSet {
 	// Initialized as a list of extensions proxied
 	// by deferredSession to avoid interface mismatches.
 	inter := imap.CapSet{
+		imap.CapIMAP4rev1:      {},
 		imap.CapIMAP4rev2:      {},
 		imap.CapAppendLimit:    {},
 		imap.CapMove:           {},
