@@ -223,6 +223,28 @@ Deliver the message to the referenced delivery target. What happens next is
 defined solely by used target. If `deliver_to` is used inside `destination`
 block, only matching recipients will be passed to the target.
 
+#### Best-effort copies with `ignore_error`
+
+Use `ignore_error` only for non-critical copies. For example, deliver to local
+mailboxes and send an optional copy to an inline SMTP target.
+
+```
+deliver_to &local_mailboxes
+deliver_to ignore_error smtp tcp://127.0.0.1:5353
+```
+
+You can also wrap a named target such as `&archive`.
+
+```
+deliver_to &local_mailboxes
+deliver_to ignore_error &archive
+```
+
+Delivery remains synchronous, so a slow copy can delay the SMTP response.
+Maddy logs failures from the wrapped target, but they do not trigger upstream
+rejection or retries. The copy may be lost. Errors from other targets still
+propagate, and invalid target configuration still prevents startup.
+
 ---
 
 ### source_in _table-reference_ { ... }
