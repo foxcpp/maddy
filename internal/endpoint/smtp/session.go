@@ -88,9 +88,13 @@ type Session struct {
 	// It is the subcontext of sessionCtx.
 	// Mutex is used to prevent Close from accessing inconsistent state when it
 	// is called asynchronously to any SMTP command.
-	msgLock     sync.Mutex
-	msgCtx      context.Context
-	msgTask     *trace.Task
+	msgLock sync.Mutex
+	msgCtx  context.Context
+	msgTask *trace.Task
+	// mailOpen is set between a successful MAIL command and the end of the
+	// transaction. mailFrom can't be used for that since it is empty for the
+	// null reverse-path.
+	mailOpen    bool
 	mailFrom    string
 	opts        smtp.MailOptions
 	msgMeta     *module.MsgMetadata
@@ -176,6 +180,9 @@ func (s *Session) Reset() {
 	if s.delivery != nil {
 		s.abort(s.msgCtx)
 	}
+	// There is no delivery to abort if it was not started yet or failed to start.
+	s.mailOpen = false
+	s.deliveryErr = nil
 
 	s.endp.log.DebugMsg("reset")
 
@@ -215,6 +222,7 @@ func (s *Session) abort(ctx context.Context) {
 func (s *Session) cleanSession() {
 	s.releaseLimits()
 
+	s.mailOpen = false
 	s.mailFrom = ""
 	s.opts = smtp.MailOptions{}
 	s.msgMeta = nil
@@ -349,6 +357,16 @@ func (s *Session) Mail(from string, opts *smtp.MailOptions) error {
 	s.msgLock.Lock()
 	defer s.msgLock.Unlock()
 
+	// RFC 5321 Section 4.1.4: MAIL must not be sent if a transaction is already
+	// open, the server must stay in the same state after rejecting it.
+	if s.mailOpen {
+		return &smtp.SMTPError{
+			Code:         503,
+			EnhancedCode: smtp.EnhancedCode{5, 5, 1},
+			Message:      "Mail transaction is already open",
+		}
+	}
+
 	if !s.endp.deferServerReject {
 		// Will initialize s.msgCtx.
 		msgID, err := s.startDelivery(s.sessionCtx, from, *opts)
@@ -363,6 +381,7 @@ func (s *Session) Mail(from string, opts *smtp.MailOptions) error {
 	// Keep the MAIL FROM argument for deferred startDelivery.
 	s.mailFrom = from
 	s.opts = *opts
+	s.mailOpen = true
 
 	return nil
 }
