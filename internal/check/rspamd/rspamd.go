@@ -176,7 +176,7 @@ func (s *state) CheckRcpt(ctx context.Context, addr string) module.CheckResult {
 	return module.CheckResult{}
 }
 
-func addConnHeaders(r *http.Request, meta *module.MsgMetadata, mailFrom string, rcpts []string) {
+func addConnHeaders(ctx context.Context, r *http.Request, meta *module.MsgMetadata, mailFrom string, rcpts []string) {
 	r.Header.Add("From", mailFrom)
 	for _, rcpt := range rcpts {
 		r.Header.Add("Rcpt", rcpt)
@@ -195,7 +195,7 @@ func addConnHeaders(r *http.Request, meta *module.MsgMetadata, mailFrom string, 
 		}
 		r.Header.Add("Helo", conn.Hostname)
 		if conn.RDNSName != nil {
-			name, err := conn.RDNSName.Get()
+			name, err := conn.RDNSName.GetContext(ctx)
 			if err == nil && name != nil {
 				r.Header.Add("Hostname", name.(string))
 			}
@@ -255,7 +255,7 @@ func (s *state) CheckBody(ctx context.Context, hdr textproto.Header, body buffer
 		r.Header.Add("MTA-Name", s.c.mtaName)
 	}
 
-	addConnHeaders(r, s.msgMeta, s.mailFrom, s.rcpt)
+	addConnHeaders(ctx, r, s.msgMeta, s.mailFrom, s.rcpt)
 	r.Header.Add("Content-Length", strconv.Itoa(body.Len()))
 
 	resp, err := s.c.client.Do(r)
