@@ -349,6 +349,29 @@ storage.imapsql2 local_mailboxes {
 `db postgresql` takes one argument: the PostgreSQL connection string (DSN).
 The server is pinged when the storage is opened.
 
+If the connection DSN is not provided via arguments, it should be provided
+via `dsn` directive.
+
+```
+storage.imapsql2 local_mailboxes {
+    db postgresql {
+        dsn postgres://maddy@localhost/maddy?sslmode=disable
+    }
+    ...
+}
+
+# or
+
+storage.db.postgresql shared_db {
+    dsn postgres://maddy@localhost/maddy?sslmode=disable
+}
+
+storage.imapsql2 local_mailboxes2 {
+    db &shared_db
+    ...
+}
+```
+
 #### slow_log_threshold _duration_
 Default: `1s`
 
@@ -365,6 +388,23 @@ Default: `0` (unlimited)
 Maximum number of open database connections; zero or negative leaves the
 database/sql pool unbounded. Set this to a value below the PostgreSQL server's
 `max_connections` budget shared by all maddy processes.
+
+Sharing DB instance means sharing connection pool. If you define DB separately:
+```
+storage.db.postgresql message_db {
+    dsn postgres://maddy@localhost/maddy?sslmode=disable
+}
+
+storage.imapsql2 local_mailboxes {
+    db &message_db
+    ...
+
+    locker postgresql {
+      db &message_db
+    }
+}
+```
+Then `max_connections` applies to all .
 
 ## Blob storage configuration
 
@@ -394,6 +434,8 @@ directory; see "Blob locker configuration".
 
 Use advisory Unix `flock` locks stored in a directory shared by all maddy
 processes and tools accessing the same blob store.
+
+This is the default locker implementation used for filesystem-based blob storage.
 
 **Warning:** Locking is required for safe blob reclamation and especially for
 deduplication. Every writer and reclaimer sharing the blob store — including
@@ -428,3 +470,37 @@ storage.imapsql2 local_mailboxes {
 The argument is the lock directory path (relative paths are resolved from
 `state_dir`). If `lock` is omitted, the filesystem blob store uses the sibling
 directory `<absolute blob directory>.locks` automatically.
+
+### PostgreSQL (`storage.locker.postgresql`)
+
+Use PostgreSQL metadata database for blob locking. The database is provided via `db`
+subdirective and should be the same DB as one that provides metadata storage.
+
+This is the default locker implementation used for non-filesystem-based blob storage
+if the DB is also PostgreSQL.
+
+If used inline, database DSN can be provided via arguments, locker will intialize new
+DB connection internally. Example:
+```
+storage.imapsql2 local_mailboxes {
+    db postgresql ...
+
+    blob fs messages
+    temp fs buffer
+    lock postgresql same_dsn_as_db
+}
+```
+
+Otherwise, a DB instance should be provided via `db` directive, example:
+```
+storage.locker.postgresql blob_locker {
+    db postgresql same_dsn_as_db
+}
+storage.imapsql2 local_mailboxes {
+    db postgresql same_dsn_as_db
+
+    blob fs messages
+    temp fs buffer
+    lock &blob_locker
+}
+```
