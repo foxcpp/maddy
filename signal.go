@@ -31,22 +31,34 @@ import (
 )
 
 // listenSignals creates signal handler channel but does not listen to them.
+// The registration lives until stopSignals is called, so a reload loop can
+// re-enter handleSignals without losing the handler.
 func listenSignals() chan os.Signal {
 	sig := make(chan os.Signal, 5)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT, syscall.SIGUSR1, syscall.SIGUSR2)
 	return sig
 }
 
-// handleSignals function listens on OS signals channel. It will stop
-// signal handling after it exits.
+// stopSignals unregisters the handler created by listenSignals. The caller of
+// listenSignals owns that lifetime; handleSignals deliberately does not stop
+// it, see the comment there.
+func stopSignals(sig chan os.Signal) {
+	signal.Stop(sig)
+}
+
+// handleSignals function listens on OS signals channel.
 //
 // OS-specific signals that correspond to the program termination
 // (SIGTERM, SIGHUP, SIGINT) will cause this function to return.
 //
 // SIGUSR1 will call reinitLogging without returning.
+//
+// It does not stop signal handling when it returns, and must not: moduleMain
+// calls it again after every reload, and a signal.Stop on the way out would
+// leave the running server with no handler at all - SIGINT would kill it
+// without the graceful shutdown path, and the next SIGUSR2 would be ignored.
+// The caller owns the registration lifetime (listenSignals/stopSignals).
 func handleSignals(sig chan os.Signal) (reload bool) {
-	defer signal.Stop(sig)
-
 	for {
 		switch s := <-sig; s {
 		case syscall.SIGUSR1:
