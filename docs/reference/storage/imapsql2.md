@@ -368,11 +368,8 @@ database/sql pool unbounded. Set this to a value below the PostgreSQL server's
 
 ## Blob storage configuration
 
-### Filesystem (`storage.blob.fs`)
-
-Store blobs as files in a directory tree on the local filesystem. It can be used
-for both `blob` and `temp` directives:
-
+`storage.blob` modules can be used as a blob storage. E.g. to store messages
+and temporary files in FS directories, use `storage.blob.fs`:
 ```
 storage.imapsql2 local_mailboxes {
     ...
@@ -400,9 +397,8 @@ processes and tools accessing the same blob store.
 
 **Warning:** Locking is required for safe blob reclamation and especially for
 deduplication. Every writer and reclaimer sharing the blob store — including
-delivery processes and maintenance tools — must use a lock-aware implementation
-and the same underlying lock directory. Processes that do not take these locks
-can race with locked processes. Unreliable `flock` on network filesystems and
+delivery processes and maintenance tools — must use a lock-aware configuration
+and the same underlying lock directory. Unreliable `flock` on network filesystems and
 cross-host sharing are unsupported; a broken `flock` will eventually cause
 data loss.
 

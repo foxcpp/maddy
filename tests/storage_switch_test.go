@@ -59,6 +59,9 @@ func TestImapsqlImapsql2Split(tt *testing.T) {
 		}
 
 		imap2 {env:TEST_ENDPOINT_imap} {
+			io_debug
+			debug
+
 			tls off
 			auth dummy
 			storage switch {

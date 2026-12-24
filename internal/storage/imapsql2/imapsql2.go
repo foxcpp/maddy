@@ -19,7 +19,6 @@ import (
 	"github.com/foxcpp/maddy/framework/module"
 	"github.com/foxcpp/maddy/framework/module/modules"
 	"github.com/foxcpp/maddy/framework/module/storage"
-	"github.com/foxcpp/maddy/framework/module/storage/imapsql2"
 	"github.com/foxcpp/maddy/internal/authz"
 )
 
@@ -64,10 +63,10 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 		storeComps = maddystorage.Components{}
 		storeCfg   = maddystorage.Default()
 
-		db        moduleimapsql2.DB
-		blobStore moduleimapsql2.BlobStore
-		tempStore moduleimapsql2.BlobStore
-		locker    moduleimapsql2.Locker
+		db        storage.DB
+		blobStore storage.BlobStore
+		tempStore storage.BlobStore
+		locker    storage.Locker
 
 		ioDebug bool
 	)
@@ -75,14 +74,14 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 	cfg.Bool("debug", true, false, &store.log.Debug)
 	cfg.Bool("io_debug", true, false, &ioDebug)
 
-	modconfig.Module[moduleimapsql2.DB](cfg, "db", false, len(inlineArgs) == 0,
-		"storage.db", nil, &db)
-	modconfig.Module[moduleimapsql2.BlobStore](cfg, "blob", false, true,
-		"storage.blob", nil, &blobStore)
-	modconfig.Module[moduleimapsql2.BlobStore](cfg, "temp", false, false,
-		"storage.blob", nil, &tempStore)
-	modconfig.Module[moduleimapsql2.Locker](cfg, "lock", false, false,
-		"storage.locker", nil, &locker)
+	modconfig.Module[storage.DB](cfg, "db", false, len(inlineArgs) == 0,
+		storage.DBNamespace, nil, &db)
+	modconfig.Module[storage.BlobStore](cfg, "blob", false, true,
+		storage.BlobStoreNamespace, nil, &blobStore)
+	modconfig.Module[storage.BlobStore](cfg, "temp", false, false,
+		storage.BlobStoreNamespace, nil, &tempStore)
+	modconfig.Module[storage.Locker](cfg, "lock", false, false,
+		storage.LockerNamespace, nil, &locker)
 
 	cfg.Section("quota", func(sect *config.Map) {
 		config.DataSizeTyped(sect, "max_message_size", false, false,
@@ -132,7 +131,7 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 		}
 
 		var err error
-		db, err = modconfig.ModuleDirective[moduleimapsql2.DB]("storage.db", cfg, config.Node{
+		db, err = modconfig.ModuleDirective[storage.DB]("storage.db", cfg, config.Node{
 			Name: "",
 			Args: inlineArgs,
 		})
@@ -142,7 +141,7 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 	}
 	if tempStore == nil {
 		var err error
-		tempStore, err = modconfig.ModuleDirective[moduleimapsql2.BlobStore]("storage.blob", cfg, config.Node{
+		tempStore, err = modconfig.ModuleDirective[storage.BlobStore]("storage.blob", cfg, config.Node{
 			Name: "",
 			Args: []string{"fs", filepath.Join(config.RuntimeDirectory, "buffer")},
 		})

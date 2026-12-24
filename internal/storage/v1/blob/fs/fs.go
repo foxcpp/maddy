@@ -45,7 +45,7 @@ func (s *FSStore) Configure(inlineArgs []string, cfg *config.Map) error {
 	case 1:
 		s.rootPath = inlineArgs[0]
 	default:
-		return fmt.Errorf("storage.blob.fs: 1 or 0 arguments expected")
+		return fmt.Errorf("storage.v1.blob.fs: 1 or 0 arguments expected")
 	}
 
 	cfg.String("root", false, false, s.rootPath, &s.rootPath)

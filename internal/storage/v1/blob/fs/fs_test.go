@@ -11,7 +11,7 @@ import (
 )
 
 func TestFS(t *testing.T) {
-	blob.TestStore(t, func() module.BlobStore {
+	blobv1.TestStore(t, func() module.BlobStore {
 		dir := testutils.Dir(t)
 
 		root, err := os.OpenRoot(dir)

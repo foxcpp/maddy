@@ -11,11 +11,15 @@ import (
 	"github.com/foxcpp/maddy/framework/log"
 	"github.com/foxcpp/maddy/framework/module"
 	"github.com/foxcpp/maddy/framework/module/modules"
+	"github.com/foxcpp/maddy/framework/module/storage"
+	blobv1 "github.com/foxcpp/maddy/internal/storage/v1/blob"
 )
 
 const modName = "storage.blob.fs"
 
 type Store struct {
+	blobv1.Adapter
+
 	store maddystorage.BlobStore
 
 	c    *container.C
@@ -24,6 +28,11 @@ type Store struct {
 
 	path string
 }
+
+var (
+	_ storage.BlobStore = &Store{}
+	_ module.BlobStore  = &Store{}
+)
 
 func New(c *container.C, _, name string) (module.Module, error) {
 	return &Store{
@@ -42,6 +51,7 @@ func (s *Store) Configure(inlineArgs []string, cfg *config.Map) error {
 		return errors.New("fs: too many arguments")
 	}
 
+	cfg.String("root", false, false, s.path, &s.path)
 	if _, err := cfg.Process(); err != nil {
 		return err
 	}
@@ -62,6 +72,7 @@ func (s *Store) Configure(inlineArgs []string, cfg *config.Map) error {
 
 	var err error
 	s.store, err = maddystorage.NewFSStore(s.path)
+	s.Adapter.Store = s.store
 	return err
 }
 

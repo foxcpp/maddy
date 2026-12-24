@@ -18,7 +18,7 @@ func TestFS(t *testing.T) {
 		ts      *httptest.Server
 	)
 
-	blob.TestStore(t, func() module.BlobStore {
+	blobv1.TestStore(t, func() module.BlobStore {
 		backend = s3mem.New()
 		faker = gofakes3.New(backend)
 		ts = httptest.NewServer(faker.Server())

@@ -64,7 +64,7 @@ func (store *Storage) DeleteFolder(ctx context.Context, accountName, folderPath 
 }
 
 func (store *Storage) ListMessages(ctx context.Context, accountName, folderPath string, limit, offset int) ([]storage.MessageDTO, error) {
-	messages, err := store.manage.ListMessages(ctx, accountName, folderPath, limit, offset)
+	messages, err := store.manage.ListMessages(ctx, accountName, folderPath, nil, limit, offset)
 	if err != nil {
 		return nil, err
 	}

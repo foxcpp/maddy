@@ -1,7 +1,6 @@
 //go:build cgo && !no_sqlite3
-// +build cgo,!no_sqlite3
 
-package blob
+package blobv1
 
 import (
 	"math/rand"
