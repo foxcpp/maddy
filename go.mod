@@ -10,7 +10,7 @@ require (
 	github.com/emersion/go-imap v1.2.2-0.20220928192137-6fac715be9cf
 	github.com/emersion/go-imap-compress v0.0.0-20201103190257-14809af1d1b9
 	github.com/emersion/go-imap-sortthread v1.2.0
-	github.com/emersion/go-imap/v2 v2.0.0-beta.8.0.20261111131128-874c727b2beb
+	github.com/emersion/go-imap/v2 v2.0.0-beta.10
 	github.com/emersion/go-message v0.18.2
 	github.com/emersion/go-milter v0.5.0
 	github.com/emersion/go-msgauth v0.7.0
@@ -24,7 +24,7 @@ require (
 	github.com/foxcpp/go-imap-sql v0.5.1-0.20261217105635-148fb4260d6f
 	github.com/foxcpp/go-mockdns v1.3.0
 	github.com/foxcpp/go-mtasts v0.0.0-20261026071820-d380f1fa8aa1
-	github.com/foxcpp/maddy-storage v0.0.0-20261223210222-2a2430acb2e0
+	github.com/foxcpp/maddy-storage v0.0.0-20261224171440-e5cfce58a3e8
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/golang-jwt/jwt/v5 v5.3.1

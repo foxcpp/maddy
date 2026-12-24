@@ -195,6 +195,8 @@ github.com/foxcpp/maddy-storage v0.0.0-20261216202658-b2c938f983eb h1:Usb/T86mcM
 github.com/foxcpp/maddy-storage v0.0.0-20261216202658-b2c938f983eb/go.mod h1:4fgJpGXtquNpKgOvIPEKNdAFVX29PR+++tChTJ3+9tw=
 github.com/foxcpp/maddy-storage v0.0.0-20261223210222-2a2430acb2e0 h1:mwvV4RrJNSID+jygHfTJKU7xTHg65ZykX5I9Mxim92o=
 github.com/foxcpp/maddy-storage v0.0.0-20261223210222-2a2430acb2e0/go.mod h1:BAkYqWfvj+/LyzceusqIBoVu/3gOD1kpVq4DZdyFO7o=
+github.com/foxcpp/maddy-storage v0.0.0-20261224171440-e5cfce58a3e8 h1:OjM79xWgBYHymWArxEdYb5rIVe79hYiBoftWcfWnsmY=
+github.com/foxcpp/maddy-storage v0.0.0-20261224171440-e5cfce58a3e8/go.mod h1:1E3VlH5u/+KrmvCWa4WcQvtc2qEIZcopto9bYSsXj9E=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
