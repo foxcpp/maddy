@@ -168,6 +168,8 @@ github.com/foxcpp/go-imap/v2 v2.0.0-20261203043144-3bd0fc5db437 h1:qbVAUbtii/CmZ
 github.com/foxcpp/go-imap/v2 v2.0.0-20261203043144-3bd0fc5db437/go.mod h1:dhoFe2Q0PwLrMD7oZw8ODuaD0vLYPe5uj2wcOMnvh48=
 github.com/foxcpp/go-imaptest v0.0.0-20261212191331-27691493059c h1:CUFLMWZ1xENSiB76Nvc+/xafS7S141sbm2ibkO+2n3Q=
 github.com/foxcpp/go-imaptest v0.0.0-20261212191331-27691493059c/go.mod h1:WH51l1l72jtTb/Afz2kQ9EWcL2yWlrP02P45CDQLs00=
+github.com/foxcpp/go-imaptest v0.0.0-20261223195112-69609007d1ad h1:IMUZGSCHehzEBE2zW02yJiBdSe9HSYyyjjyr/e6ZzFM=
+github.com/foxcpp/go-imaptest v0.0.0-20261223195112-69609007d1ad/go.mod h1:WH51l1l72jtTb/Afz2kQ9EWcL2yWlrP02P45CDQLs00=
 github.com/foxcpp/go-mimeiter v0.0.0-20261213064540-31ee7dbd0f15 h1:Xg/bdAFysihH5wOYlhoZE1SG7DLhAWU2yhIl72x4TgE=
 github.com/foxcpp/go-mimeiter v0.0.0-20261213064540-31ee7dbd0f15/go.mod h1:jzzZRWk2jPZ2GuhWoDDrf7Yj/fH2lq61sbSEnFtLaas=
 github.com/foxcpp/go-mockdns v0.0.0-20191216195825-5eabd8dbfe1f/go.mod h1:tPg4cp4nseejPd+UKxtCVQ2hUxNTZ7qQZJa7CLriIeo=
@@ -191,6 +193,8 @@ github.com/foxcpp/maddy-storage v0.0.0-20261216155609-c9c921b31542 h1:/v9AnJQbO3
 github.com/foxcpp/maddy-storage v0.0.0-20261216155609-c9c921b31542/go.mod h1:4fgJpGXtquNpKgOvIPEKNdAFVX29PR+++tChTJ3+9tw=
 github.com/foxcpp/maddy-storage v0.0.0-20261216202658-b2c938f983eb h1:Usb/T86mcMnkBJpIut49A156Dh0D+PwswMbdVHPjEZg=
 github.com/foxcpp/maddy-storage v0.0.0-20261216202658-b2c938f983eb/go.mod h1:4fgJpGXtquNpKgOvIPEKNdAFVX29PR+++tChTJ3+9tw=
+github.com/foxcpp/maddy-storage v0.0.0-20261223210222-2a2430acb2e0 h1:mwvV4RrJNSID+jygHfTJKU7xTHg65ZykX5I9Mxim92o=
+github.com/foxcpp/maddy-storage v0.0.0-20261223210222-2a2430acb2e0/go.mod h1:BAkYqWfvj+/LyzceusqIBoVu/3gOD1kpVq4DZdyFO7o=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
@@ -292,6 +296,8 @@ github.com/jimlambrt/gldap v0.1.14 h1:InG9kldhIu6OoQK0hvfkW1Lqpc5eLJhxiiDTNmRnrD
 github.com/jimlambrt/gldap v0.1.14/go.mod h1:yobW9JIAmqe23dVNOaMWewPaff6jGaHgYjspPIIgYmg=
 github.com/johannesboyne/gofakes3 v1.2.0 h1:I9VEzPWvvAUAGzDlhYFoZjF0AXMlkcEyZlmBwiI6Oms=
 github.com/johannesboyne/gofakes3 v1.2.0/go.mod h1:UHhRZRod9rENGFrUWTYnQHZqlNgSmjOq8DaD/ATQYRM=
+github.com/johannesboyne/gofakes3 v1.4.0 h1:o5Q0km6m/Eg91qPPt3QuFVNm6xJIzzq7YWzFjr+95sQ=
+github.com/johannesboyne/gofakes3 v1.4.0/go.mod h1:UHhRZRod9rENGFrUWTYnQHZqlNgSmjOq8DaD/ATQYRM=
 github.com/josharian/intern v1.0.0 h1:vlS4z54oSdjm0bgjRigI+G1HpF+tI+9rE5LLzOg8HmY=
 github.com/josharian/intern v1.0.0/go.mod h1:5DoeVV0s6jJacbCEi61lwdGj/aVlrQvzHFFd8Hwg//Y=
 github.com/klauspost/compress v1.20.4 h1:dD0v/bvxtjCBqQu6sx1TNWkalEY5lNTIe+HY9w8TeNI=

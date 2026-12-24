@@ -24,7 +24,7 @@ require (
 	github.com/foxcpp/go-imap-sql v0.5.1-0.20261217105635-148fb4260d6f
 	github.com/foxcpp/go-mockdns v1.3.0
 	github.com/foxcpp/go-mtasts v0.0.0-20261026071820-d380f1fa8aa1
-	github.com/foxcpp/maddy-storage v0.0.0-20261216202658-b2c938f983eb
+	github.com/foxcpp/maddy-storage v0.0.0-20261223210222-2a2430acb2e0
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/golang-jwt/jwt/v5 v5.3.1
@@ -32,7 +32,7 @@ require (
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/jimlambrt/gldap v0.1.14
-	github.com/johannesboyne/gofakes3 v1.2.0
+	github.com/johannesboyne/gofakes3 v1.4.0
 	github.com/lib/pq v1.12.3
 	github.com/libdns/acmedns v0.5.0
 	github.com/libdns/alidns v1.0.7
@@ -108,7 +108,7 @@ require (
 	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
-	github.com/foxcpp/go-imaptest v0.0.0-20261212191331-27691493059c // indirect
+	github.com/foxcpp/go-imaptest v0.0.0-20261223195112-69609007d1ad // indirect
 	github.com/foxcpp/go-mimeiter v0.0.0-20261213064540-31ee7dbd0f15 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect
