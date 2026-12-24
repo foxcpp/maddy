@@ -44,6 +44,7 @@ func (db *DB) Configure(inlineArgs []string, cfg *config.Map) error {
 		return errors.New("postgresql: too many arguments")
 	}
 
+	cfg.String("dsn", false, false, db.dsn, &db.dsn)
 	cfg.Duration("slow_log_threshold", false, false, time.Second, &db.cfg.SlowLogThreshold)
 	cfg.Bool("migrate_on_open", false, true, &db.migrateOnOpen)
 	cfg.Int("max_connections", false, false, 0, &db.cfg.MaxOpenConnections)

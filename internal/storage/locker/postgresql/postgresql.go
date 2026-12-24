@@ -32,11 +32,23 @@ func New(c *container.C, _, name string) (module.Module, error) {
 }
 
 func (l *Locker) Configure(inlineArgs []string, cfg *config.Map) error {
+	if len(inlineArgs) > 0 {
+		mod, err := modconfig.ModuleDirective[storage.DB](
+			storage.DBNamespace, cfg, config.Node{
+				Name: inlineArgs[0],
+				Args: inlineArgs[1:],
+			})
+		if err != nil {
+			return err
+		}
+		l.db = mod
+	}
+
 	lockerCfg := maddystorage.DefaultLockerConfig()
 
 	cfg.Duration("ttl", false, false, lockerCfg.TTL, &lockerCfg.TTL)
 	modconfig.Module[storage.DB](cfg, "db", false, len(inlineArgs) == 0,
-		"storage.db", nil, &l.db)
+		"storage.db", l.db, &l.db)
 
 	if _, err := cfg.Process(); err != nil {
 		return err
