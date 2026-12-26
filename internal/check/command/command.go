@@ -189,7 +189,7 @@ func (s *state) expandCommand(address string) (string, []string) {
 				}
 				return s.msgMeta.Conn.Hostname
 			case "{source_rdns}":
-				if s.msgMeta.Conn == nil {
+				if s.msgMeta.Conn == nil || s.msgMeta.Conn.RDNSName == nil {
 					return ""
 				}
 				valI, err := s.msgMeta.Conn.RDNSName.Get()

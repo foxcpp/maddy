@@ -194,9 +194,11 @@ func addConnHeaders(r *http.Request, meta *module.MsgMetadata, mailFrom string, 
 			r.Header.Add("IP", tcpAddr.IP.String())
 		}
 		r.Header.Add("Helo", conn.Hostname)
-		name, err := conn.RDNSName.Get()
-		if err == nil && name != nil {
-			r.Header.Add("Hostname", name.(string))
+		if conn.RDNSName != nil {
+			name, err := conn.RDNSName.Get()
+			if err == nil && name != nil {
+				r.Header.Add("Hostname", name.(string))
+			}
 		}
 
 		if conn.TLS.HandshakeComplete {
