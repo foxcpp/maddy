@@ -230,6 +230,8 @@ func TestCheckSPF(tt *testing.T) {
 
 	conn.Writeln("MAIL FROM:<>")
 	conn.ExpectPattern("250 *")
+	conn.Writeln("RSET")
+	conn.ExpectPattern("250 *")
 
 	conn.Writeln("MAIL FROM:<testing@none.maddy.test>")
 	conn.ExpectPattern("551 5.7.0 *")
@@ -517,6 +519,8 @@ func TestCheckAuthorizeSender(tt *testing.T) {
 	c.ExpectPattern("5*") // rejected - user is not test-user2
 	c.Writeln("MAIL FROM:<test@example2.org>")
 	c.ExpectPattern("2*") // OK - test@example2.org belongs to test-user
+	c.Writeln("RSET")
+	c.ExpectPattern("2*")
 	c.Writeln("MAIL FROM:<alias-to-test@example2.org>")
 	c.ExpectPattern("2*") // OK - test@example2.org belongs to test-user
 	c.Close()
