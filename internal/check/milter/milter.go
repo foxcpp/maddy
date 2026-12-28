@@ -105,7 +105,15 @@ func (c *Check) Configure(inlineArgs []string, cfg *config.Map) error {
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		ActionMask:   milter.OptAddHeader | milter.OptQuarantine,
-		ProtocolMask: 0,
+		// Offer every skip flag from protocol version 2. A zero mask is read by
+		// libmilter as the v1 mask 0x3f, which lacks SMFIP_NOEOH, so filters
+		// without an end-of-headers callback (e.g. clamav-milter) close the
+		// connection during negotiation. go-milter skips each step the filter
+		// asks for. OptNoUnknown and OptNoData are deliberately excluded:
+		// maddy never sends those steps, and including them would reject older
+		// filters.
+		ProtocolMask: milter.OptNoConnect | milter.OptNoHelo | milter.OptNoMailFrom |
+			milter.OptNoRcptTo | milter.OptNoBody | milter.OptNoHeaders | milter.OptNoEOH,
 	})
 
 	return nil
