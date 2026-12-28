@@ -42,7 +42,7 @@ func TLSClientBlock(_ *config.Map, node config.Node) (interface{}, error) {
 	childM.String("cert", false, false, "", &certPath)
 	childM.String("key", false, false, "", &keyPath)
 	childM.Custom("protocols", false, false, func() (interface{}, error) {
-		return [2]uint16{0, 0}, nil
+		return [2]uint16{tls.VersionTLS12, 0}, nil
 	}, TLSVersionsDirective, &tlsVersions)
 	childM.Custom("ciphers", false, false, func() (interface{}, error) {
 		return nil, nil

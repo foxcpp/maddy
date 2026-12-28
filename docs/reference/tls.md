@@ -45,9 +45,6 @@ Default: `tls1.2 tls1.3`
 Minimum/maximum accepted TLS version. If only one value is specified, it will
 be the only one usable version.
 
-Default value depends on Go toolchain version, Go 1.22+ disables TLS 1.0-1.1 by
-default.
-
 Valid values are: `tls1.0`, `tls1.1`, `tls1.2`, `tls1.3`
 
 ---
@@ -126,7 +123,7 @@ tls_client {
 ---
 
 ###  protocols _min-version_ _max-version_ | _version_
-Default: `tls1.0 tls1.3`
+Default: `tls1.2 tls1.3`
 
 Minimum/maximum accepted TLS version. If only one value is specified, it will
 be the only one usable version.
