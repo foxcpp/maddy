@@ -10,6 +10,10 @@ import (
 )
 
 func TestSourceOnlyLimitDoesNotPanicWhenBucketSetIsFull(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("bucket set fill test takes 15+ seconds alone")
+	}
+
 	tt.Parallel()
 	t := tests.NewT(tt)
 	t.AllowFDSharing()

@@ -31,6 +31,10 @@ import (
 )
 
 func TestSMTPEndpoint_LargeMessage(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping large message test in short mode")
+	}
+
 	// Send 1.44 MiB message to verify it being handled correctly
 	// everywhere.
 	// (Issue 389)
@@ -126,6 +130,10 @@ func TestSMTPEndpoint_LargeMessage(tt *testing.T) {
 }
 
 func TestSMTPEndpoint_FileBuffer(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping large message tests in short mode")
+	}
+
 	run := func(tt *testing.T, bufferOpt string) {
 		tt.Parallel()
 		t := tests.NewT(tt)
@@ -219,6 +227,10 @@ func TestSMTPEndpoint_FileBuffer(tt *testing.T) {
 }
 
 func TestSMTPEndpoint_Autobuffer(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping large message tests in short mode")
+	}
+
 	tt.Parallel()
 	t := tests.NewT(tt)
 	t.AllowFDSharing()

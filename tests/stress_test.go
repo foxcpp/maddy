@@ -41,6 +41,10 @@ func floodSmtp(c *tests.Conn, commands, expectedPatterns []string, iterations in
 }
 
 func TestSMTPFlood_FullMsg_NoLimits_1Conn(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits stress test in short mode")
+	}
+
 	tt.Parallel()
 
 	t := tests.NewT(tt)
@@ -80,6 +84,10 @@ func TestSMTPFlood_FullMsg_NoLimits_1Conn(tt *testing.T) {
 }
 
 func TestSMTPFlood_FullMsg_NoLimits_10Conns(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits stress test in short mode")
+	}
+
 	tt.Parallel()
 
 	t := tests.NewT(tt)
@@ -129,6 +137,10 @@ func TestSMTPFlood_FullMsg_NoLimits_10Conns(tt *testing.T) {
 }
 
 func TestSMTPFlood_EnvelopeAbort_NoLimits_10Conns(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits stress test in short mode")
+	}
+
 	tt.Parallel()
 
 	t := tests.NewT(tt)
@@ -170,6 +182,10 @@ func TestSMTPFlood_EnvelopeAbort_NoLimits_10Conns(tt *testing.T) {
 }
 
 func TestSMTPFlood_EnvelopeAbort_Ratelimited(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits stress test in short mode")
+	}
+
 	tt.Parallel()
 
 	t := tests.NewT(tt)
@@ -232,6 +248,10 @@ func TestSMTPFlood_EnvelopeAbort_Ratelimited(tt *testing.T) {
 }
 
 func TestSMTPFlood_FullMsg_Ratelimited_PerSource(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits stress test in short mode")
+	}
+
 	tt.Parallel()
 
 	t := tests.NewT(tt)
@@ -332,6 +352,10 @@ func TestSMTPFlood_FullMsg_Ratelimited_PerSource(tt *testing.T) {
 }
 
 func TestSMTPFlood_EnvelopeAbort_Ratelimited_PerIP(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits stress test in short mode")
+	}
+
 	tt.Parallel()
 
 	t := tests.NewT(tt)

@@ -28,6 +28,10 @@ import (
 )
 
 func TestConcurrencyLimit(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("concurrency limit test waits 5 seconds for timeout")
+	}
+
 	tt.Parallel()
 	t := tests.NewT(tt)
 	t.AllowFDSharing()
@@ -65,6 +69,10 @@ func TestConcurrencyLimit(tt *testing.T) {
 }
 
 func TestPerIPConcurrency(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits timeout test in short mode")
+	}
+
 	tt.Parallel()
 	t := tests.NewT(tt)
 	t.AllowFDSharing()
