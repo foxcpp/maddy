@@ -603,6 +603,109 @@ func TestSMTPDelivery_Reset(t *testing.T) {
 	testutils.CheckMsgID(t, &msg, "sender@example.org", []string{"rcpt1@example.com", "rcpt2@example.com"}, "")
 }
 
+func TestSMTPDelivery_NestedMail(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		deferred bool
+		from     string
+		rcpt     bool
+	}{
+		{name: "deferred", deferred: true, from: "sender@example.org"},
+		{name: "deferred, null reverse-path", deferred: true, from: ""},
+		{name: "deferred, after RCPT", deferred: true, from: "sender@example.org", rcpt: true},
+		{name: "not deferred", from: "sender@example.org"},
+		{name: "not deferred, null reverse-path", from: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tgt := testutils.Target{}
+			endp := testEndpoint(t, "smtp", nil, &tgt, nil, nil)
+			endp.deferServerReject = tc.deferred
+			defer func() {
+				assert.NoError(t, endp.Stop())
+			}()
+
+			cl, err := smtp.Dial("127.0.0.1:" + testPort)
+			require.NoError(t, err)
+			defer func() {
+				assert.NoError(t, cl.Close())
+			}()
+
+			require.NoError(t, cl.Mail(tc.from, nil))
+			rcpts := []string{"rcpt@example.com"}
+			if tc.rcpt {
+				require.NoError(t, cl.Rcpt("first@example.com", &smtp.RcptOptions{}))
+				rcpts = []string{"first@example.com", "rcpt@example.com"}
+			}
+
+			var smtpErr *smtp.SMTPError
+			require.ErrorAs(t, cl.Mail("other@example.org", nil), &smtpErr)
+			assert.Equal(t, 503, smtpErr.Code)
+			assert.Equal(t, smtp.EnhancedCode{5, 5, 1}, smtpErr.EnhancedCode)
+
+			// The rejected command must not affect the open transaction.
+			require.NoError(t, cl.Rcpt("rcpt@example.com", &smtp.RcptOptions{}))
+			wc, err := cl.Data()
+			require.NoError(t, err)
+			_, err = wc.Write([]byte(testMsg))
+			require.NoError(t, err)
+			require.NoError(t, wc.Close())
+
+			require.Len(t, tgt.Messages, 1)
+			testutils.CheckMsgID(t, &tgt.Messages[0], tc.from, rcpts, "")
+
+			// And the next one can be started as usual.
+			require.NoError(t, submitMsg(t, cl, "other@example.org", []string{"rcpt@example.com"}, testMsg))
+			require.Len(t, tgt.Messages, 2)
+		})
+	}
+}
+
+func TestSMTPDelivery_ResetBeforeRcpt(t *testing.T) {
+	tgt := testutils.Target{}
+	endp := testEndpoint(t, "smtp", nil, &tgt, nil, nil)
+	endp.deferServerReject = true
+	defer func() {
+		assert.NoError(t, endp.Stop())
+	}()
+
+	cl, err := smtp.Dial("127.0.0.1:" + testPort)
+	require.NoError(t, err)
+	defer func() {
+		assert.NoError(t, cl.Close())
+	}()
+
+	require.NoError(t, cl.Mail("from-garbage@example.org", nil))
+	require.NoError(t, cl.Reset())
+
+	require.NoError(t, submitMsg(t, cl, "sender@example.org", []string{"rcpt@example.com"}, testMsg))
+	require.Len(t, tgt.Messages, 1)
+	testutils.CheckMsgID(t, &tgt.Messages[0], "sender@example.org", []string{"rcpt@example.com"}, "")
+}
+
+func TestSMTPDelivery_ResetAfterDeferredError(t *testing.T) {
+	tgt := testutils.Target{}
+	endp := testEndpoint(t, "smtp", nil, &tgt, nil, nil)
+	endp.deferServerReject = true
+	defer func() {
+		assert.NoError(t, endp.Stop())
+	}()
+
+	cl, err := smtp.Dial("127.0.0.1:" + testPort)
+	require.NoError(t, err)
+	defer func() {
+		assert.NoError(t, cl.Close())
+	}()
+
+	// Rejected on RCPT since SMTPUTF8 is not used.
+	require.NoError(t, cl.Mail("тест@example.org", nil))
+	require.Error(t, cl.Rcpt("rcpt@example.com", &smtp.RcptOptions{}))
+	require.NoError(t, cl.Reset())
+
+	require.NoError(t, submitMsg(t, cl, "sender@example.org", []string{"rcpt@example.com"}, testMsg))
+	require.Len(t, tgt.Messages, 1)
+	testutils.CheckMsgID(t, &tgt.Messages[0], "sender@example.org", []string{"rcpt@example.com"}, "")
+}
+
 func TestSMTPMessageConnStateIsSnapshot(t *testing.T) {
 	tgt := testutils.Target{}
 	endp := testEndpoint(t, "smtp", nil, &tgt, nil, nil)

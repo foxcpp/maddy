@@ -59,9 +59,9 @@ func TestConcurrencyLimit(tt *testing.T) {
 	c2 := t.Conn("smtp")
 	defer c2.Close()
 	c2.SMTPNegotation("localhost", nil, nil)
-	c1.Writeln("MAIL FROM:<testing@maddy.test>")
+	c2.Writeln("MAIL FROM:<testing@maddy.test>")
 	// Temporary error due to lock timeout.
-	c1.ExpectPattern("451 *")
+	c2.ExpectPattern("451 *")
 }
 
 func TestPerIPConcurrency(tt *testing.T) {
@@ -103,7 +103,7 @@ func TestPerIPConcurrency(tt *testing.T) {
 	c2 := t.Conn("smtp")
 	defer c2.Close()
 	c2.SMTPNegotation("localhost", nil, nil)
-	c1.Writeln("MAIL FROM:<testing@maddy.test>")
+	c2.Writeln("MAIL FROM:<testing@maddy.test>")
 	// Temporary error due to lock timeout.
-	c1.ExpectPattern("451 *")
+	c2.ExpectPattern("451 *")
 }
