@@ -252,8 +252,17 @@ func (rd *remoteDelivery) connectionForDomain(ctx context.Context, domain string
 		return c, nil
 	}
 
+	region := trace.StartRegion(ctx, "remote/limits.TakeDest")
+	releaseLimits, err := rd.rt.limits.TakeDest(ctx, domain)
+	if err != nil {
+		region.End()
+		return nil, err
+	}
+	region.End()
+
 	pooledConn, err := rd.rt.pool.Get(ctx, domain)
 	if err != nil {
+		releaseLimits()
 		return nil, err
 	}
 
@@ -269,9 +278,12 @@ func (rd *remoteDelivery) connectionForDomain(ctx context.Context, domain string
 		rd.log.DebugMsg("opening new connection", "domain", domain, "cache_ignored", pooledConn != nil)
 		conn, err = rd.newConn(ctx, domain)
 		if err != nil {
+			releaseLimits()
 			return nil, err
 		}
 	}
+
+	conn.releaseDest = releaseLimits
 
 	if rd.msgMeta.SMTPOpts.RequireTLS {
 		if conn.tlsLevel < module.TLSAuthenticated {
@@ -301,16 +313,6 @@ func (rd *remoteDelivery) connectionForDomain(ctx context.Context, domain string
 			}
 		}
 	}
-
-	region := trace.StartRegion(ctx, "remote/limits.TakeDest")
-	if release, err := rd.rt.limits.TakeDest(ctx, domain); err != nil {
-		region.End()
-		rd.closeConn(conn)
-		return nil, err
-	} else {
-		conn.releaseDest = release
-	}
-	region.End()
 
 	// Relaxed REQUIRETLS mode is not conforming to the specification strictly
 	// but allows to start deploying client support for REQUIRETLS without the
