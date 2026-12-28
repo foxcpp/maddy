@@ -16,7 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-package smtp
+package smtptx
 
 import (
 	"reflect"
@@ -24,17 +24,14 @@ import (
 	"time"
 
 	"github.com/emersion/go-message/textproto"
-	"github.com/emersion/go-smtp"
 	"github.com/foxcpp/maddy/framework/module"
-	"github.com/foxcpp/maddy/framework/module/modules"
-	"github.com/stretchr/testify/assert"
+	"github.com/foxcpp/maddy/internal/testutils"
 )
 
 func init() {
 	msgIDField = func() (string, error) {
 		return "A", nil
 	}
-
 	now = func() time.Time {
 		return time.Unix(0, 0)
 	}
@@ -51,22 +48,12 @@ func TestSubmissionPrepare(t *testing.T) {
 			}
 		}
 
-		endp := testEndpoint(t, "submission", &modules.Dummy{}, &modules.Dummy{}, nil, nil)
-		defer func() {
-			// Synchronize the endpoint initialization.
-			// Otherwise Close will race with Serve called by setupListeners.
-			cl, _ := smtp.Dial("127.0.0.1:" + testPort)
-			assert.NoError(t, cl.Close())
-
-			assert.NoError(t, endp.Stop())
-		}()
-
-		session, err := endp.NewSession(nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		err = session.(*Session).submissionPrepare(&module.MsgMetadata{}, &hdr)
+		err := submissionPrepare(
+			testutils.Logger(t, "submission"),
+			"maddy.test",
+			&module.MsgMetadata{},
+			&hdr,
+		)
 		if expectedMap == nil {
 			if err == nil {
 				t.Error("Expected an error, got none")
