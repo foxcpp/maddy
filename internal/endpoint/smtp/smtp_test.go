@@ -85,6 +85,10 @@ func testEndpoint(t *testing.T, modName string, authMod module.PlainAuth, tgt mo
 			Name: "tls",
 			Args: []string{"off"},
 		},
+		config.Node{
+			Name: "buffer",
+			Args: []string{"auto", "1M", t.TempDir()},
+		},
 		config.Node{ // To make it succeed, pipeline is actually replaced below.
 			Name: "deliver_to",
 			Args: []string{"dummy"},

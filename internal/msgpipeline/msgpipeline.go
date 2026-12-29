@@ -384,15 +384,15 @@ func (dd *msgpipelineDelivery) AddRcpt(ctx context.Context, to string, opts smtp
 	return nil
 }
 
-func (dd *msgpipelineDelivery) applyBodyPreDelivery(ctx context.Context, header textproto.Header, body buffer.Buffer) error {
-	if err := dd.checkRunner.checkBody(ctx, dd.d.globalChecks, header, body); err != nil {
+func (dd *msgpipelineDelivery) applyBodyPreDelivery(ctx context.Context, header *textproto.Header, body buffer.Buffer) error {
+	if err := dd.checkRunner.checkBody(ctx, dd.d.globalChecks, *header, body); err != nil {
 		return err
 	}
-	if err := dd.checkRunner.checkBody(ctx, dd.sourceBlock.checks, header, body); err != nil {
+	if err := dd.checkRunner.checkBody(ctx, dd.sourceBlock.checks, *header, body); err != nil {
 		return err
 	}
 	for blk := range dd.rcptModifiersState {
-		if err := dd.checkRunner.checkBody(ctx, blk.checks, header, body); err != nil {
+		if err := dd.checkRunner.checkBody(ctx, blk.checks, *header, body); err != nil {
 			return err
 		}
 	}
@@ -409,20 +409,20 @@ func (dd *msgpipelineDelivery) applyBodyPreDelivery(ctx context.Context, header 
 		header.Add("Received", received)
 	}
 
-	if err := dd.checkRunner.applyResults(dd.d.Hostname, &header); err != nil {
+	if err := dd.checkRunner.applyResults(dd.d.Hostname, header); err != nil {
 		return err
 	}
 
 	// Run modifiers after Authentication-Results addition to make
 	// sure signatures, etc will cover it.
-	if err := dd.globalModifiersState.RewriteBody(ctx, &header, body); err != nil {
+	if err := dd.globalModifiersState.RewriteBody(ctx, header, body); err != nil {
 		return err
 	}
-	if err := dd.sourceModifiersState.RewriteBody(ctx, &header, body); err != nil {
+	if err := dd.sourceModifiersState.RewriteBody(ctx, header, body); err != nil {
 		return err
 	}
 	for _, modifiers := range dd.rcptModifiersState {
-		if err := modifiers.RewriteBody(ctx, &header, body); err != nil {
+		if err := modifiers.RewriteBody(ctx, header, body); err != nil {
 			return err
 		}
 	}
@@ -431,7 +431,7 @@ func (dd *msgpipelineDelivery) applyBodyPreDelivery(ctx context.Context, header 
 }
 
 func (dd *msgpipelineDelivery) Body(ctx context.Context, header textproto.Header, body buffer.Buffer) error {
-	if err := dd.applyBodyPreDelivery(ctx, header, body); err != nil {
+	if err := dd.applyBodyPreDelivery(ctx, &header, body); err != nil {
 		dd.bodyAllFailed = true
 		return err
 	}
@@ -478,7 +478,7 @@ func (dd *msgpipelineDelivery) BodyNonAtomic(ctx context.Context, c module.Statu
 		}
 	}
 
-	if err := dd.applyBodyPreDelivery(ctx, header, body); err != nil {
+	if err := dd.applyBodyPreDelivery(ctx, &header, body); err != nil {
 		setStatusAll(err)
 		return
 	}
