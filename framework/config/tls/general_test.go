@@ -128,7 +128,7 @@ func TestReadTLSBlockDefaultProtocols(t *testing.T) {
 	if got.MinVersion != tls.VersionTLS12 {
 		t.Errorf("default MinVersion = %#x, want TLS 1.2 (%#x)", got.MinVersion, tls.VersionTLS12)
 	}
-	if got.MaxVersion != tls.VersionTLS13 {
-		t.Errorf("default MaxVersion = %#x, want TLS 1.3 (%#x)", got.MaxVersion, tls.VersionTLS13)
+	if got.MaxVersion != 0 {
+		t.Errorf("default MaxVersion = %#x, want undefined (%#x)", got.MaxVersion, 0)
 	}
 }

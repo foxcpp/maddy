@@ -50,7 +50,7 @@ func TestSubmissionPrepare(t *testing.T) {
 
 		err := submissionPrepare(
 			testutils.Logger(t, "submission"),
-			"maddy.test",
+			"mx.example.com",
 			&module.MsgMetadata{},
 			&hdr,
 		)

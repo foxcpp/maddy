@@ -27,13 +27,10 @@ type deliveryTx struct {
 	tgt module.DeliveryTarget
 	log *log.Logger
 
-	id        string
-	connState *module.ConnState
-
 	meta *module.MsgMetadata
 	d    module.Delivery
 
-	commited bool
+	committed bool
 }
 
 func NewDelivery(
@@ -83,7 +80,7 @@ func (tx *deliveryTx) commitBody(ctx context.Context, header textproto.Header, b
 	if err := tx.d.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
-	tx.commited = true
+	tx.committed = true
 
 	return nil
 }
@@ -131,13 +128,13 @@ func (tx *deliveryTx) LMTPData(ctx context.Context, r io.Reader, sc smtp.StatusC
 	if err := tx.d.Commit(ctx); err != nil {
 		return err
 	}
-	tx.commited = true
+	tx.committed = true
 
 	return nil
 }
 
 func (tx *deliveryTx) Close() error {
-	if tx.commited || tx.d == nil {
+	if tx.committed || tx.d == nil {
 		return nil
 	}
 

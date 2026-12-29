@@ -42,7 +42,7 @@ func TestAddConnHeadersNilRDNSName(t *testing.T) {
 		},
 	}
 
-	addConnHeaders(req, meta, "sender@example.org", []string{"rcpt@example.org"})
+	addConnHeaders(t.Context(), req, meta, "sender@example.org", []string{"rcpt@example.org"})
 
 	if got := req.Header.Get("Hostname"); got != "" {
 		t.Errorf("Hostname header = %q, want empty", got)
