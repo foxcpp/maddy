@@ -31,7 +31,7 @@ func Listen(network, addr string) (net.Listener, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid FD number: %v", addr)
 		}
-		return ListenFD(uint(fd))
+		return ListenFD(uintptr(fd))
 	case "fdname":
 		return ListenFDName(addr)
 	case "tcp", "tcp4", "tcp6", "unix":

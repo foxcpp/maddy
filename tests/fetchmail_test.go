@@ -1,5 +1,4 @@
-//go:build integration
-// +build integration
+//go:build integration && !no_imap1
 
 /*
 Maddy Mail Server - Composable all-in-one mail server.
@@ -24,21 +23,15 @@ package tests_test
 import (
 	"bytes"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 
+	"github.com/foxcpp/maddy/internal/testutils"
 	"github.com/foxcpp/maddy/tests"
 )
-
-var FetchmailExecutable string
-
-func init() {
-	flag.StringVar(&FetchmailExecutable, "integration.fetchmail", "fetchmail", "path to fetchmail executable for interop tests")
-}
 
 func TestFetchmailIMAPDownload(tt *testing.T) {
 	tt.Parallel()
@@ -52,6 +45,7 @@ func TestFetchmailIMAPDownload(tt *testing.T) {
 	}
 
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 	t.DNS(nil)
 	imapPort := t.Port("imap")
 	t.Config(`
@@ -60,7 +54,7 @@ func TestFetchmailIMAPDownload(tt *testing.T) {
 			dsn imapsql.db
 		}
 
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
@@ -101,6 +95,8 @@ func TestFetchmailIMAPDownload(tt *testing.T) {
 		imapConn.ExpectPattern(". OK *")
 	}
 
+	log := testutils.Logger(tt, "fetchmail")
+
 	tempDir := t.TempDir()
 	rcPath := filepath.Join(tempDir, "fetchmailrc")
 	bsmtpPath := filepath.Join(tempDir, "messages.bsmtp")
@@ -122,11 +118,12 @@ func TestFetchmailIMAPDownload(tt *testing.T) {
 		"--nodetach", "--nosyslog", "-v",
 	)
 	cmd.Env = append(os.Environ(), "HOME="+tempDir)
-	output, err := cmd.CombinedOutput()
+	cmd.Stdout = log
+	cmd.Stderr = log
+	err = cmd.Run()
 	if err != nil {
-		t.Fatalf("fetchmail failed: %v\n%s", err, output)
+		t.Fatalf("fetchmail failed: %v", err)
 	}
-	t.Logf("fetchmail output:\n%s", output)
 
 	bsmtp, err := os.ReadFile(bsmtpPath)
 	if err != nil {

@@ -281,6 +281,8 @@ type msgpipelineDelivery struct {
 	msgMeta     *module.MsgMetadata
 	checkRunner *checkRunner
 	closed      bool
+
+	bodyAllFailed bool
 }
 
 func (dd *msgpipelineDelivery) AddRcpt(ctx context.Context, to string, opts smtp.RcptOptions) error {
@@ -383,35 +385,44 @@ func (dd *msgpipelineDelivery) AddRcpt(ctx context.Context, to string, opts smtp
 	return nil
 }
 
-func (dd *msgpipelineDelivery) Body(ctx context.Context, header textproto.Header, body buffer.Buffer) error {
-	if err := dd.checkRunner.checkBody(ctx, dd.d.globalChecks, header, body); err != nil {
+func (dd *msgpipelineDelivery) applyBodyPreDelivery(ctx context.Context, header *textproto.Header, body buffer.Buffer) error {
+	if err := dd.checkRunner.checkBody(ctx, dd.d.globalChecks, *header, body); err != nil {
 		return err
 	}
-	if err := dd.checkRunner.checkBody(ctx, dd.sourceBlock.checks, header, body); err != nil {
+	if err := dd.checkRunner.checkBody(ctx, dd.sourceBlock.checks, *header, body); err != nil {
 		return err
 	}
 	for blk := range dd.rcptModifiersState {
-		if err := dd.checkRunner.checkBody(ctx, blk.checks, header, body); err != nil {
+		if err := dd.checkRunner.checkBody(ctx, blk.checks, *header, body); err != nil {
 			return err
 		}
 	}
 
-	if err := dd.addTraceFields(ctx, &header); err != nil {
+	if err := dd.addTraceFields(ctx, header); err != nil {
 		return err
 	}
 
 	// Run modifiers after Authentication-Results addition to make
 	// sure signatures, etc will cover it.
-	if err := dd.globalModifiersState.RewriteBody(ctx, &header, body); err != nil {
+	if err := dd.globalModifiersState.RewriteBody(ctx, header, body); err != nil {
 		return err
 	}
-	if err := dd.sourceModifiersState.RewriteBody(ctx, &header, body); err != nil {
+	if err := dd.sourceModifiersState.RewriteBody(ctx, header, body); err != nil {
 		return err
 	}
 	for _, modifiers := range dd.rcptModifiersState {
-		if err := modifiers.RewriteBody(ctx, &header, body); err != nil {
+		if err := modifiers.RewriteBody(ctx, header, body); err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+func (dd *msgpipelineDelivery) Body(ctx context.Context, header textproto.Header, body buffer.Buffer) error {
+	if err := dd.applyBodyPreDelivery(ctx, &header, body); err != nil {
+		dd.bodyAllFailed = true
+		return err
 	}
 
 	for _, delivery := range dd.deliveries {
@@ -472,6 +483,7 @@ func (dd *msgpipelineDelivery) CanStreamBody() bool {
 // BodyStream implements module.StreamingDelivery.
 func (dd *msgpipelineDelivery) BodyStream(ctx context.Context, header textproto.Header, body io.Reader) error {
 	if err := dd.addTraceFields(ctx, &header); err != nil {
+		dd.bodyAllFailed = true
 		return err
 	}
 
@@ -507,6 +519,9 @@ func (sc statusCollector) SetStatus(rcptTo string, err error) {
 
 func (dd *msgpipelineDelivery) BodyNonAtomic(ctx context.Context, c module.StatusCollector, header textproto.Header, body buffer.Buffer) {
 	setStatusAll := func(err error) {
+		if err != nil {
+			dd.bodyAllFailed = true
+		}
 		for _, delivery := range dd.deliveries {
 			for _, rcpt := range delivery.recipients {
 				c.SetStatus(rcpt, err)
@@ -514,30 +529,9 @@ func (dd *msgpipelineDelivery) BodyNonAtomic(ctx context.Context, c module.Statu
 		}
 	}
 
-	if err := dd.checkRunner.checkBody(ctx, dd.d.globalChecks, header, body); err != nil {
+	if err := dd.applyBodyPreDelivery(ctx, &header, body); err != nil {
 		setStatusAll(err)
 		return
-	}
-	if err := dd.checkRunner.checkBody(ctx, dd.sourceBlock.checks, header, body); err != nil {
-		setStatusAll(err)
-		return
-	}
-
-	// Run modifiers after Authentication-Results addition to make
-	// sure signatures, etc will cover it.
-	if err := dd.globalModifiersState.RewriteBody(ctx, &header, body); err != nil {
-		setStatusAll(err)
-		return
-	}
-	if err := dd.sourceModifiersState.RewriteBody(ctx, &header, body); err != nil {
-		setStatusAll(err)
-		return
-	}
-	for _, modifiers := range dd.rcptModifiersState {
-		if err := modifiers.RewriteBody(ctx, &header, body); err != nil {
-			setStatusAll(err)
-			return
-		}
 	}
 
 	for _, delivery := range dd.deliveries {
@@ -559,6 +553,10 @@ func (dd *msgpipelineDelivery) BodyNonAtomic(ctx context.Context, c module.Statu
 }
 
 func (dd *msgpipelineDelivery) Commit(ctx context.Context) error {
+	if dd.bodyAllFailed {
+		return dd.Abort(ctx)
+	}
+
 	for tgt, delivery := range dd.deliveries {
 		if err := delivery.Commit(ctx); err != nil {
 			// A failed commit leaves this and remaining targets uncommitted.

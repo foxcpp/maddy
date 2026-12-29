@@ -214,16 +214,21 @@ type remoteDelivery struct {
 
 	recipients  []string
 	connections map[string]*mxConn
+	releaseMsg  limits.ReleaseFunc
 
-	policies []module.DeliveryMXAuthPolicy
+	policies    []module.DeliveryMXAuthPolicy
+	secOverride bool
 }
 
 func (rt *Target) StartDelivery(ctx context.Context, msgMeta *module.MsgMetadata, mailFrom string) (module.Delivery, error) {
 	policies := make([]module.DeliveryMXAuthPolicy, 0, len(rt.policies))
+	secOverride := false
 	if !msgMeta.TLSRequireOverride || !rt.allowSecOverride {
 		for _, p := range rt.policies {
 			policies = append(policies, p.StartDelivery(msgMeta))
 		}
+	} else {
+		secOverride = true
 	}
 
 	var (
@@ -255,7 +260,8 @@ func (rt *Target) StartDelivery(ctx context.Context, msgMeta *module.MsgMetadata
 			addr = tcpAddr.IP
 		}
 	}
-	if err := rt.limits.TakeMsg(ctx, addr, ratelimitDomain); err != nil {
+	releaseMsg, err := rt.limits.TakeMsg(ctx, addr, ratelimitDomain)
+	if err != nil {
 		region.End()
 		return nil, &exterrors.SMTPError{
 			Code:         451,
@@ -275,6 +281,8 @@ func (rt *Target) StartDelivery(ctx context.Context, msgMeta *module.MsgMetadata
 		log:         target.DeliveryLogger(rt.log, msgMeta),
 		connections: map[string]*mxConn{},
 		policies:    policies,
+		secOverride: secOverride,
+		releaseMsg:  releaseMsg,
 	}, nil
 }
 
@@ -494,15 +502,24 @@ func (rd *remoteDelivery) Commit(ctx context.Context) error {
 	return rd.Close()
 }
 
+func (rd *remoteDelivery) IsPolicyBypassed() bool {
+	// A TLS-Required override skips MX authentication policies. Do not let
+	// a connection established under that override reach deliveries that
+	// require those policies to be enforced.
+	return rd.secOverride
+}
+
 func (rd *remoteDelivery) Close() error {
 	for _, conn := range rd.connections {
-		rd.rt.limits.ReleaseDest(conn.domain)
-		conn.takeDest = false
+		if conn.releaseDest != nil {
+			conn.releaseDest()
+			conn.releaseDest = nil
+		}
 		conn.transactions++
 
-		if !conn.Usable() {
-			rd.log.Debugf("disconnected %v from %s (errored=%v,transactions=%v,disconnected before=%v)",
-				conn.LocalAddr(), conn.ServerName(), conn.errored, conn.transactions, conn.Client() == nil)
+		if !conn.Usable() || rd.IsPolicyBypassed() {
+			rd.log.Debugf("disconnected %v from %s (errored=%v,transactions=%v,policy_bypassed=%v,disconnected before=%v)",
+				conn.LocalAddr(), conn.ServerName(), conn.errored, conn.transactions, rd.IsPolicyBypassed(), conn.Client() == nil)
 			rd.closeConn(conn)
 		} else {
 			rd.log.Debugf("returning connection %v for %s to pool", conn.LocalAddr(), conn.ServerName())
@@ -510,26 +527,7 @@ func (rd *remoteDelivery) Close() error {
 		}
 	}
 
-	var (
-		ratelimitDomain string
-		err             error
-	)
-	if rd.mailFrom != "" {
-		_, ratelimitDomain, err = address.Split(rd.mailFrom)
-		if err != nil {
-			return err
-		}
-	}
-
-	addr := net.IPv4(127, 0, 0, 1)
-	if rd.msgMeta.Conn != nil && rd.msgMeta.Conn.RemoteAddr != nil {
-		tcpAddr, ok := rd.msgMeta.Conn.RemoteAddr.(*net.TCPAddr)
-		if ok {
-			addr = tcpAddr.IP
-		}
-	}
-	rd.rt.limits.ReleaseMsg(addr, ratelimitDomain)
-
+	rd.releaseMsg()
 	return nil
 }
 

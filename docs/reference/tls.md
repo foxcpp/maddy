@@ -47,9 +47,6 @@ Default: `tls1.2 tls1.3`
 Minimum/maximum accepted TLS version. If only one value is specified, it will
 be the only one usable version.
 
-Default value depends on Go toolchain version, Go 1.22+ disables TLS 1.0-1.1 by
-default.
-
 Valid values are: `tls1.0`, `tls1.1`, `tls1.2`, `tls1.3`
 
 ---
@@ -68,7 +65,7 @@ If legacy compatibility is required, you can re-enable legacy ciphers by explici
 listing them, for example:
 ```
 tls {
-  ciphers "ECDHE-RSA-WITH-AES128-GCM-SHA256 RSA-WITH-AES128-CBC-SHA"
+  ciphers ECDHE-RSA-WITH-AES128-GCM-SHA256 RSA-WITH-AES128-CBC-SHA
 }
 ```
 
@@ -105,7 +102,7 @@ Default: defined by Go version
 The elliptic curves that will be used in an ECDHE handshake, in preference
 order.
 
-Valid values: `p256`, `p384`, `p521`, `X25519`.
+Valid values: `p256`, `p384`, `p521`, `X25519`, `X25519MLKEM768`.
 
 ### client_auth _mode_
 Default: `none`
@@ -151,7 +148,7 @@ tls_client {
 ---
 
 ###  protocols _min-version_ _max-version_ | _version_
-Default: `tls1.0 tls1.3`
+Default: `tls1.2 tls1.3`
 
 Minimum/maximum accepted TLS version. If only one value is specified, it will
 be the only one usable version.
@@ -176,7 +173,7 @@ Default: defined by Go version
 The elliptic curves that will be used in an ECDHE handshake, in preference
 order.
 
-Valid values: `p256`, `p384`, `p521`, `X25519`.
+Valid values: `p256`, `p384`, `p521`, `X25519`, `X25519MLKEM768`.
 
 ---
 

@@ -37,11 +37,12 @@ func TestSmtpPipelineSwitch(tt *testing.T) {
 
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 
 	t.DNS(nil)
 	t.Port("smtp")
 	t.Config(`
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 
@@ -62,7 +63,7 @@ func TestSmtpPipelineSwitch(tt *testing.T) {
 	conn1.ExpectPattern("2*")
 
 	t.Config(`
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 
@@ -102,24 +103,25 @@ func TestImapStorageSwitch(tt *testing.T) {
 
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 
 	t.DNS(nil)
 	t.Port("smtp")
 	t.Port("imap")
 	t.Config(`
-		storage.imapsql test_store {
-			driver sqlite3
-			dsn imapsql.db
+		storage.imapsql2 test_store {
+			db sqlite imapsql.db
+			blob fs messages
 		}
 
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
 			storage &test_store
 		}
 
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 
@@ -161,19 +163,19 @@ func TestImapStorageSwitch(tt *testing.T) {
 	conn1.ExpectPattern("2*") // Goes to storage 1
 
 	t.Config(`
-		storage.imapsql test_store {
-			driver sqlite3
-			dsn imapsql2.db
+		storage.imapsql2 test_store {
+			db sqlite imapsql2.db
+			blob fs messages
 		}
 
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap2 {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
 			storage &test_store
 		}
 
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 

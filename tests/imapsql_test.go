@@ -1,4 +1,4 @@
-//go:build integration
+//go:build integration && !no_imap1
 
 /*
 Maddy Mail Server - Composable all-in-one email server.
@@ -21,14 +21,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package tests_test
 
 import (
+	"bufio"
+	"bytes"
 	"io"
 	"net"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-message/textproto"
 	"github.com/emersion/go-smtp"
+	"github.com/foxcpp/go-mockdns"
 	"github.com/foxcpp/maddy/tests"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type forwardingLMTP struct{ smtpAddr string }
@@ -70,7 +77,10 @@ func TestImapsqlSynchronousLMTPForwarding(tt *testing.T) {
 	// mailbox in storage.imapsql. We check that all messages
 	// are successfully delivered without temporary failures.
 
+	tt.Parallel()
+
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 	t.DNS(nil)
 
 	smtpPort := t.Port("smtp")
@@ -79,6 +89,7 @@ func TestImapsqlSynchronousLMTPForwarding(tt *testing.T) {
 		t.Fatal(err)
 	}
 	t.Env("TEST_LMTP_ADDR=" + listener.Addr().String())
+
 	server := smtp.NewServer(forwardingLMTP{smtpAddr: "127.0.0.1:" + strconv.Itoa(int(smtpPort))})
 	server.LMTP = true
 	go func() { _ = server.Serve(listener) }()
@@ -94,13 +105,13 @@ func TestImapsqlSynchronousLMTPForwarding(tt *testing.T) {
 			sqlite3_busy_timeout 100
 		}
 
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap {env:TEST_ENDPOINT_imap} {
 			tls off
 			auth dummy
 			storage &test_store
 		}
 
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			tls off
 			destination list@maddy.test {
 				deliver_to lmtp tcp://{env:TEST_LMTP_ADDR}
@@ -149,9 +160,13 @@ func TestImapsqlSynchronousLMTPForwarding(tt *testing.T) {
 
 func TestImapsqlDelivery(tt *testing.T) {
 	tt.Parallel()
-	t := tests.NewT(tt)
 
-	t.DNS(nil)
+	t := tests.NewT(tt)
+	t.AllowFDSharing()
+
+	t.DNS(map[string]mockdns.Zone{
+		"100.97.109.127.in-addr.arpa.": {PTR: []string{"client.maddy.test."}},
+	})
 	t.Port("imap")
 	t.Port("smtp")
 	t.Config(`
@@ -160,14 +175,14 @@ func TestImapsqlDelivery(tt *testing.T) {
 			dsn imapsql.db
 		}
 
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
 			storage &test_store
 		}
 
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 
@@ -236,6 +251,7 @@ func TestImapsqlDelivery(tt *testing.T) {
 func TestImapsqlRerouteAndDirectDelivery(tt *testing.T) {
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 	t.DNS(nil)
 	t.Port("imap")
 	t.Port("smtp")
@@ -245,7 +261,7 @@ func TestImapsqlRerouteAndDirectDelivery(tt *testing.T) {
 			driver sqlite3
 			dsn imapsql.db
 		}
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap {env:TEST_ENDPOINT_imap} {
 			tls off
 			auth dummy
 			storage &test_store
@@ -273,7 +289,7 @@ func TestImapsqlRerouteAndDirectDelivery(tt *testing.T) {
 				reject
 			}
 		}
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 			deliver_to &local_routing
@@ -322,6 +338,7 @@ func TestImapsqlRerouteAndDirectDelivery(tt *testing.T) {
 func TestImapsqlDeliveryMap(tt *testing.T) {
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 
 	t.DNS(nil)
 	t.Port("imap")
@@ -335,14 +352,14 @@ func TestImapsqlDeliveryMap(tt *testing.T) {
 			dsn imapsql.db
 		}
 
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
 			storage &test_store
 		}
 
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 
@@ -394,6 +411,7 @@ func TestImapsqlDeliveryMap(tt *testing.T) {
 func TestImapsqlAuthMap(tt *testing.T) {
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 
 	t.DNS(nil)
 	t.Port("imap")
@@ -407,14 +425,14 @@ func TestImapsqlAuthMap(tt *testing.T) {
 			dsn imapsql.db
 		}
 
-		imap tcp://127.0.0.1:{env:TEST_PORT_imap} {
+		imap {env:TEST_ENDPOINT_imap} {
 			tls off
 
 			auth dummy
 			storage &test_store
 		}
 
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname maddy.test
 			tls off
 
@@ -461,4 +479,72 @@ func TestImapsqlAuthMap(tt *testing.T) {
 	imapConn.ExpectPattern(`\* 1 EXISTS`)
 	imapConn.ExpectPattern(`\* 1 RECENT`)
 	imapConn.ExpectPattern(". OK *")
+}
+
+func TestImapsqlViaImap2Compat(tt *testing.T) {
+	tt.Parallel()
+	t := tests.NewT(tt)
+	t.AllowFDSharing()
+	t.DNS(nil)
+	t.Port("imap")
+	t.Port("smtp")
+	t.Config(`
+		storage.imapsql test_store {
+			driver sqlite3
+			dsn imapsql.db
+		}
+
+		imap2 {env:TEST_ENDPOINT_imap} {
+			tls off
+
+			auth dummy
+			storage &test_store
+		}
+
+		smtp {env:TEST_ENDPOINT_smtp} {
+			hostname maddy.test
+			tls off
+
+			deliver_to &test_store
+		}
+	`)
+	t.Run(2)
+	defer t.Close()
+
+	imapConn, collector := t.IMAP("imap")
+	defer imapConn.Close()
+
+	require.NoError(t, imapConn.Login("testusr@maddy.test", "1234").Wait())
+	_, err := imapConn.Select("INBOX", nil).Wait()
+	require.NoError(t, err)
+
+	smtpConn := t.Conn("smtp")
+	defer smtpConn.Close()
+	smtpConn.SMTPNegotation("localhost", nil, nil)
+	smtpConn.SMTPSimpleMessage("sender@maddy.test", "testusr@maddy.test")
+
+	time.Sleep(500 * time.Millisecond)
+
+	require.NoError(t, imapConn.Noop().Wait())
+	require.Len(t, collector.Mailboxes, 1)
+	assert.EqualValues(t, *collector.Mailboxes[0].NumMessages, 1)
+
+	body, err := imapConn.Fetch(imap.SeqSetNum(1), &imap.FetchOptions{
+		BodySection: []*imap.FetchItemBodySection{{}},
+	}).Collect()
+	require.NoError(t, err)
+	require.Len(t, body, 1)
+
+	r := bufio.NewReader(bytes.NewBuffer(body[0].BodySection[0].Bytes))
+	hdr, err := textproto.ReadHeader(r)
+	require.NoError(t, err)
+	assert.Equal(t, hdr.Get("Delivered-To"), "testusr@maddy.test")
+	assert.Equal(t, hdr.Get("Return-Path"), "<sender@maddy.test>")
+	assert.Equal(t, hdr.Get("From"), "<sender.body@maddy.test>")
+	assert.Equal(t, hdr.Get("To"), "<testusr.body@maddy.test>")
+	assert.Equal(t, hdr.Get("Subject"), "Hi!")
+
+	bodyBlob, err := io.ReadAll(r)
+	require.NoError(t, err)
+	assert.Equal(t, string(bodyBlob), "Hi!\r\n")
 }

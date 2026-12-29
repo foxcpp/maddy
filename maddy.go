@@ -28,6 +28,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/caddyserver/certmagic"
 	"github.com/foxcpp/maddy/framework/config"
@@ -65,7 +66,7 @@ import (
 	_ "github.com/foxcpp/maddy/internal/check/rspamd"
 	_ "github.com/foxcpp/maddy/internal/check/spf"
 	_ "github.com/foxcpp/maddy/internal/endpoint/dovecot_sasld"
-	_ "github.com/foxcpp/maddy/internal/endpoint/imap"
+	_ "github.com/foxcpp/maddy/internal/endpoint/imap2"
 	_ "github.com/foxcpp/maddy/internal/endpoint/openmetrics"
 	_ "github.com/foxcpp/maddy/internal/endpoint/smtp"
 	_ "github.com/foxcpp/maddy/internal/imap_filter"
@@ -75,7 +76,12 @@ import (
 	_ "github.com/foxcpp/maddy/internal/modify/dkim"
 	_ "github.com/foxcpp/maddy/internal/storage/blob/fs"
 	_ "github.com/foxcpp/maddy/internal/storage/blob/s3"
-	_ "github.com/foxcpp/maddy/internal/storage/imapsql"
+	_ "github.com/foxcpp/maddy/internal/storage/db/postgresql"
+	_ "github.com/foxcpp/maddy/internal/storage/db/sqlite"
+	_ "github.com/foxcpp/maddy/internal/storage/imapsql2"
+	_ "github.com/foxcpp/maddy/internal/storage/locker/flock"
+	_ "github.com/foxcpp/maddy/internal/storage/locker/postgresql"
+	_ "github.com/foxcpp/maddy/internal/storage/switch"
 	_ "github.com/foxcpp/maddy/internal/table"
 	_ "github.com/foxcpp/maddy/internal/table/file"
 	_ "github.com/foxcpp/maddy/internal/table/sql"
@@ -90,7 +96,8 @@ import (
 var (
 	Version = "go-build"
 
-	enableDebugFlags = false
+	enableDebugFlags  = false
+	startDelaySeconds int
 )
 
 func GetVersion() string {
@@ -275,6 +282,11 @@ func initDebug(c *cli.Context) {
 	if c.IsSet("debug.blockprofrate") {
 		runtime.SetBlockProfileRate(c.Int("debug.blockprofrate"))
 	}
+
+	if c.IsSet("debug.delay") {
+		log.Debugln("delaying server Run by", c.Int("debug.delay"), "seconds")
+		time.Sleep(time.Duration(c.Int("debug.delay")) * time.Second)
+	}
 }
 
 func InitDirs(c *container.C) error {
@@ -445,14 +457,23 @@ func moduleMain(configPath string) error {
 
 	c.DefaultLogger.Msg("configuration loaded")
 
+	// Attach signal handler BEFORE logging "server started" to properly
+	// synchronize integration tests startup. Also do that before moduleStart
+	// to ensure clean shutdown in case signal arrives during moduleStart.
+	sig := listenSignals()
+	// Unregistered here, not in handleSignals: the loop below re-enters
+	// handleSignals after every reload, and the handler has to survive that.
+	defer stopSignals(sig)
+
 	if err := moduleStart(c); err != nil {
 		return err
 	}
+
 	c.DefaultLogger.Msg("server started", "version", GetVersion())
 
 	systemdStatus(SDReady, "Configuration running.")
 	asyncStopWg := sync.WaitGroup{} // Some containers might still be waiting on moduleStop
-	for handleSignals() {
+	for handleSignals(sig) {
 		hooks.RunHooks(hooks.EventReload)
 
 		c = moduleReload(c, configPath, &asyncStopWg)

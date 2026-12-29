@@ -28,12 +28,17 @@ import (
 )
 
 func TestConcurrencyLimit(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("concurrency limit test waits 5 seconds for timeout")
+	}
+
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 	t.DNS(nil)
 	t.Port("smtp")
 	t.Config(`
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname mx.maddy.test
 			tls off
 
@@ -58,18 +63,23 @@ func TestConcurrencyLimit(tt *testing.T) {
 	c2 := t.Conn("smtp")
 	defer c2.Close()
 	c2.SMTPNegotation("localhost", nil, nil)
-	c1.Writeln("MAIL FROM:<testing@maddy.test>")
+	c2.Writeln("MAIL FROM:<testing@maddy.test>")
 	// Temporary error due to lock timeout.
-	c1.ExpectPattern("451 *")
+	c2.ExpectPattern("451 *")
 }
 
 func TestPerIPConcurrency(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("skipping limits timeout test in short mode")
+	}
+
 	tt.Parallel()
 	t := tests.NewT(tt)
+	t.AllowFDSharing()
 	t.DNS(nil)
 	t.Port("smtp")
 	t.Config(`
-		smtp tcp://127.0.0.1:{env:TEST_PORT_smtp} {
+		smtp {env:TEST_ENDPOINT_smtp} {
 			hostname mx.maddy.test
 			tls off
 
@@ -101,7 +111,7 @@ func TestPerIPConcurrency(tt *testing.T) {
 	c2 := t.Conn("smtp")
 	defer c2.Close()
 	c2.SMTPNegotation("localhost", nil, nil)
-	c1.Writeln("MAIL FROM:<testing@maddy.test>")
+	c2.Writeln("MAIL FROM:<testing@maddy.test>")
 	// Temporary error due to lock timeout.
-	c1.ExpectPattern("451 *")
+	c2.ExpectPattern("451 *")
 }
