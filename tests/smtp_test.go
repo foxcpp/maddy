@@ -230,6 +230,8 @@ func TestCheckSPF(tt *testing.T) {
 
 	conn.Writeln("MAIL FROM:<>")
 	conn.ExpectPattern("250 *")
+	conn.Writeln("RSET")
+	conn.ExpectPattern("250 *")
 
 	conn.Writeln("MAIL FROM:<testing@none.maddy.test>")
 	conn.ExpectPattern("551 5.7.0 *")
@@ -508,6 +510,8 @@ func TestCheckAuthorizeSender(tt *testing.T) {
 	c.ExpectPattern("5*") // rejected - unknown email
 	c.Writeln("MAIL FROM:<E\u0301@EXAMPLE1.org> SMTPUTF8")
 	c.ExpectPattern("2*") // OK - é@example1.org belongs to test-user2
+	c.Writeln("RSET")
+	c.ExpectPattern("2*")
 	c.Close()
 
 	c = t.Conn("smtp")
@@ -517,8 +521,12 @@ func TestCheckAuthorizeSender(tt *testing.T) {
 	c.ExpectPattern("5*") // rejected - user is not test-user2
 	c.Writeln("MAIL FROM:<test@example2.org>")
 	c.ExpectPattern("2*") // OK - test@example2.org belongs to test-user
+	c.Writeln("RSET")
+	c.ExpectPattern("2*")
 	c.Writeln("MAIL FROM:<alias-to-test@example2.org>")
 	c.ExpectPattern("2*") // OK - test@example2.org belongs to test-user
+	c.Writeln("RSET")
+	c.ExpectPattern("2*")
 	c.Close()
 }
 

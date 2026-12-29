@@ -39,7 +39,7 @@ func requireMatchingRDNS(ctx check.StatelessCheckContext) module.CheckResult {
 		return module.CheckResult{}
 	}
 
-	rdnsNameI, err := ctx.MsgMeta.Conn.RDNSName.Get()
+	rdnsNameI, err := ctx.MsgMeta.Conn.RDNSName.GetContext(ctx.Context)
 	if err != nil {
 		reason, misc := exterrors.UnwrapDNSErr(err)
 		return module.CheckResult{

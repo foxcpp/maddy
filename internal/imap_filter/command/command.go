@@ -136,7 +136,7 @@ func (c *Check) expandCommand(msgMeta *module.MsgMetadata, accountName string, r
 				}
 				return msgMeta.Conn.Hostname
 			case "{source_rdns}":
-				if msgMeta.Conn == nil {
+				if msgMeta.Conn == nil || msgMeta.Conn.RDNSName == nil {
 					return ""
 				}
 				valI, err := msgMeta.Conn.RDNSName.Get()

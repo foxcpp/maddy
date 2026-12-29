@@ -163,7 +163,7 @@ func (c *Check) CheckStateForMsg(ctx context.Context, msgMeta *module.MsgMetadat
 	}, nil
 }
 
-func (s *state) expandCommand(address string) (string, []string) {
+func (s *state) expandCommand(ctx context.Context, address string) (string, []string) {
 	expArgs := make([]string, len(s.c.cmdArgs))
 
 	for i, arg := range s.c.cmdArgs {
@@ -189,10 +189,10 @@ func (s *state) expandCommand(address string) (string, []string) {
 				}
 				return s.msgMeta.Conn.Hostname
 			case "{source_rdns}":
-				if s.msgMeta.Conn == nil {
+				if s.msgMeta.Conn == nil || s.msgMeta.Conn.RDNSName == nil {
 					return ""
 				}
-				valI, err := s.msgMeta.Conn.RDNSName.Get()
+				valI, err := s.msgMeta.Conn.RDNSName.GetContext(ctx)
 				if err != nil {
 					return ""
 				}
@@ -339,7 +339,7 @@ func (s *state) CheckConnection(ctx context.Context) module.CheckResult {
 
 	defer trace.StartRegion(ctx, "command/CheckConnection-"+s.c.cmd).End()
 
-	cmdName, cmdArgs := s.expandCommand("")
+	cmdName, cmdArgs := s.expandCommand(ctx, "")
 	return s.run(ctx, cmdName, cmdArgs, bytes.NewReader(nil))
 }
 
@@ -352,7 +352,7 @@ func (s *state) CheckSender(ctx context.Context, addr string) module.CheckResult
 
 	defer trace.StartRegion(ctx, "command/CheckSender"+s.c.cmd).End()
 
-	cmdName, cmdArgs := s.expandCommand(addr)
+	cmdName, cmdArgs := s.expandCommand(ctx, addr)
 	return s.run(ctx, cmdName, cmdArgs, bytes.NewReader(nil))
 }
 
@@ -364,7 +364,7 @@ func (s *state) CheckRcpt(ctx context.Context, addr string) module.CheckResult {
 	}
 	defer trace.StartRegion(ctx, "command/CheckRcpt"+s.c.cmd).End()
 
-	cmdName, cmdArgs := s.expandCommand(addr)
+	cmdName, cmdArgs := s.expandCommand(ctx, addr)
 	return s.run(ctx, cmdName, cmdArgs, bytes.NewReader(nil))
 }
 
@@ -375,7 +375,7 @@ func (s *state) CheckBody(ctx context.Context, hdr textproto.Header, body buffer
 
 	defer trace.StartRegion(ctx, "command/CheckBody"+s.c.cmd).End()
 
-	cmdName, cmdArgs := s.expandCommand("")
+	cmdName, cmdArgs := s.expandCommand(ctx, "")
 
 	var buf bytes.Buffer
 	_ = textproto.WriteHeader(&buf, hdr)

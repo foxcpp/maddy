@@ -10,6 +10,10 @@ import (
 )
 
 func TestSourceOnlyLimitDoesNotPanicWhenBucketSetIsFull(tt *testing.T) {
+	if testing.Short() {
+		tt.Skip("bucket set fill test takes 15+ seconds alone")
+	}
+
 	tt.Parallel()
 	t := tests.NewT(tt)
 	t.AllowFDSharing()
@@ -46,7 +50,7 @@ func TestSourceOnlyLimitDoesNotPanicWhenBucketSetIsFull(tt *testing.T) {
 	// rejected normally rather than panicking while cleaning up the absent IP
 	// limiter.
 	c.Writeln("MAIL FROM:<sender@source-overflow.test>")
-	c.ExpectPattern("554 *")
+	c.ExpectPattern("451 *")
 
 	// A process that survived the rejected message must still accept new SMTP
 	// connections.

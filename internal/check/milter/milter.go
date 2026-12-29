@@ -120,7 +120,8 @@ func (c *Check) Configure(inlineArgs []string, cfg *config.Map) error {
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		ActionMask:   milter.OptAddHeader | milter.OptQuarantine,
-		ProtocolMask: 0,
+		ProtocolMask: milter.OptNoConnect | milter.OptNoHelo | milter.OptNoMailFrom |
+			milter.OptNoRcptTo | milter.OptNoBody | milter.OptNoHeaders | milter.OptNoEOH,
 	})
 
 	return nil

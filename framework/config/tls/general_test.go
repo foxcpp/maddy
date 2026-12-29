@@ -25,7 +25,14 @@ import (
 	"testing"
 
 	"github.com/foxcpp/maddy/framework/config"
+	"github.com/foxcpp/maddy/framework/module"
 )
+
+type testTLSLoader struct{}
+
+func (testTLSLoader) ConfigureTLS(*tls.Config) error { return nil }
+
+var _ module.TLSLoader = testTLSLoader{}
 
 func parseCurves(t *testing.T, args ...string) []tls.CurveID {
 	t.Helper()
@@ -105,5 +112,23 @@ func TestTLSCurvesDirectiveUnknown(t *testing.T) {
 func TestTLSCurvesDirectiveNoArgs(t *testing.T) {
 	if _, err := TLSCurvesDirective(nil, config.Node{Name: "curves"}); err == nil {
 		t.Error("expected error for curves directive without arguments, got none")
+	}
+}
+
+func TestReadTLSBlockDefaultProtocols(t *testing.T) {
+	cfg, err := readTLSBlock(nil, config.Node{})
+	if err != nil {
+		t.Fatalf("readTLSBlock() failed: %v", err)
+	}
+	cfg.loader = testTLSLoader{}
+	got, err := cfg.Get()
+	if err != nil {
+		t.Fatalf("TLSConfig.Get() failed: %v", err)
+	}
+	if got.MinVersion != tls.VersionTLS12 {
+		t.Errorf("default MinVersion = %#x, want TLS 1.2 (%#x)", got.MinVersion, tls.VersionTLS12)
+	}
+	if got.MaxVersion != 0 {
+		t.Errorf("default MaxVersion = %#x, want undefined (%#x)", got.MaxVersion, 0)
 	}
 }

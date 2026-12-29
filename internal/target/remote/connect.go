@@ -31,6 +31,7 @@ import (
 	"github.com/foxcpp/maddy/framework/dns"
 	"github.com/foxcpp/maddy/framework/exterrors"
 	"github.com/foxcpp/maddy/framework/module"
+	"github.com/foxcpp/maddy/internal/limits"
 	"github.com/foxcpp/maddy/internal/smtpconn"
 )
 
@@ -44,8 +45,8 @@ type mxConn struct {
 	// Errors occurred previously on this connection.
 	errored bool
 
-	reuseLimit int
-	takeDest   bool
+	reuseLimit  int
+	releaseDest limits.ReleaseFunc
 
 	// Amount of times connection was used for an SMTP transaction.
 	transactions int
@@ -237,8 +238,8 @@ func (rd *remoteDelivery) attemptMX(ctx context.Context, conn *mxConn, record *n
 }
 
 func (rd *remoteDelivery) closeConn(c *mxConn) {
-	if c.takeDest {
-		rd.rt.limits.ReleaseDest(c.domain)
+	if c.releaseDest != nil {
+		c.releaseDest()
 	}
 
 	if err := c.Close(); err != nil {
@@ -251,8 +252,17 @@ func (rd *remoteDelivery) connectionForDomain(ctx context.Context, domain string
 		return c, nil
 	}
 
+	region := trace.StartRegion(ctx, "remote/limits.TakeDest")
+	releaseLimits, err := rd.rt.limits.TakeDest(ctx, domain)
+	if err != nil {
+		region.End()
+		return nil, err
+	}
+	region.End()
+
 	pooledConn, err := rd.rt.pool.Get(ctx, domain)
 	if err != nil {
+		releaseLimits()
 		return nil, err
 	}
 
@@ -268,9 +278,12 @@ func (rd *remoteDelivery) connectionForDomain(ctx context.Context, domain string
 		rd.log.DebugMsg("opening new connection", "domain", domain, "cache_ignored", pooledConn != nil)
 		conn, err = rd.newConn(ctx, domain)
 		if err != nil {
+			releaseLimits()
 			return nil, err
 		}
 	}
+
+	conn.releaseDest = releaseLimits
 
 	if rd.msgMeta.SMTPOpts.RequireTLS {
 		if conn.tlsLevel < module.TLSAuthenticated {
@@ -300,15 +313,6 @@ func (rd *remoteDelivery) connectionForDomain(ctx context.Context, domain string
 			}
 		}
 	}
-
-	region := trace.StartRegion(ctx, "remote/limits.TakeDest")
-	if err := rd.rt.limits.TakeDest(ctx, domain); err != nil {
-		region.End()
-		rd.closeConn(conn)
-		return nil, err
-	}
-	region.End()
-	conn.takeDest = true
 
 	// Relaxed REQUIRETLS mode is not conforming to the specification strictly
 	// but allows to start deploying client support for REQUIRETLS without the

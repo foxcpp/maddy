@@ -13,5 +13,5 @@ clean() {
 }
 trap clean EXIT
 
-$GO test -tags integration -integration.executable ./maddy.cover -integration.coverprofile /tmp/maddy-coverage-report "$@"
+$GO test -tags integration ./... -args -integration.executable $PWD/maddy.cover -integration.coverprofile /tmp/maddy-coverage-report "$@"
 $GO run gocovcat.go /tmp/maddy-coverage-report* > coverage.out

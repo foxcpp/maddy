@@ -1,33 +1,16 @@
-/*
-Maddy Mail Server - Composable all-in-one email server.
-Copyright © 2019-2020 Max Mazurov <fox.cpp@disroot.org>, Maddy Mail Server contributors
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
-
-package smtp
+package smtptx
 
 import (
 	"errors"
 	"fmt"
-	"net/mail"
 	"strings"
 	"time"
 
+	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-message/textproto"
 	"github.com/foxcpp/maddy/framework/address"
 	"github.com/foxcpp/maddy/framework/exterrors"
+	"github.com/foxcpp/maddy/framework/log"
 	"github.com/foxcpp/maddy/framework/module"
 	"github.com/google/uuid"
 )
@@ -44,11 +27,11 @@ var (
 	now = time.Now
 )
 
-func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textproto.Header) error {
+func submissionPrepare(log *log.Logger, defaultDomain string, msgMeta *module.MsgMetadata, header *textproto.Header) error {
 	msgMeta.DontTraceSender = true
 
 	if strings.EqualFold(header.Get("TLS-Required"), "No") {
-		s.msgMeta.TLSRequireOverride = true
+		msgMeta.TLSRequireOverride = true
 	}
 
 	if header.Get("Message-ID") == "" {
@@ -56,8 +39,8 @@ func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textpro
 		if err != nil {
 			return errors.New("Message-ID generation failed")
 		}
-		s.log.Msg("adding missing Message-ID")
-		header.Set("Message-ID", "<"+msgId+"@"+s.endp.serv.Domain+">")
+		log.Msg("adding missing Message-ID")
+		header.Set("Message-ID", "<"+msgId+"@"+defaultDomain+">")
 	}
 
 	if header.Get("From") == "" {
@@ -134,10 +117,10 @@ func (s *Session) submissionPrepare(msgMeta *module.MsgMetadata, header *textpro
 
 	dateHdr := header.Get("Date")
 	if dateHdr == "" {
-		s.log.Msg("adding missing Date header")
+		log.Msg("adding missing Date header")
 		header.Set("Date", now().UTC().Format(dateHeaderLayout))
 	} else if _, err := parseMessageDateTime(dateHdr); err != nil {
-		s.log.Msg("replacing malformed Date header", "date", dateHdr, "reason", err)
+		log.Msg("replacing malformed Date header", "date", dateHdr, "reason", err)
 		header.Set("Date", now().UTC().Format(dateHeaderLayout))
 	}
 
