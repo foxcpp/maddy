@@ -41,6 +41,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapclient"
+	"github.com/emersion/go-smtp"
 	"github.com/foxcpp/go-mockdns"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,6 +55,7 @@ var (
 	DebugLog     bool
 	NoFDSharing  bool
 	ReleaseBuild bool
+	DelaySeconds int
 )
 
 type T struct {
@@ -72,6 +76,8 @@ type T struct {
 	allowFDSharing bool
 	extraFD        []*os.File
 	fdNames        []string
+
+	serverNoLog bool
 }
 
 func NewT(t *testing.T) *T {
@@ -265,6 +271,7 @@ func (t *T) buildCmd(additionalArgs ...string) *exec.Cmd {
 		args = append(args,
 			"-debug.smtpport", remoteSmtp,
 			"-debug.dnsoverride", t.dnsServ.LocalAddr().String(),
+			"-debug.delay", strconv.Itoa(DelaySeconds),
 		)
 	}
 
@@ -332,6 +339,7 @@ func (t *T) MustRunCLI(args ...string) string {
 func (t *T) RunCLI(args ...string) (string, error) {
 	t.ensureCanRun()
 	cmd := t.buildCmd(args...)
+	cmd.ExtraFiles = nil // FD sharing not used for CLI processes.
 
 	var stderr, stdout bytes.Buffer
 	cmd.Stderr = &stderr
@@ -346,6 +354,10 @@ func (t *T) RunCLI(args ...string) (string, error) {
 	t.Log("Stderr:", stderr.String())
 
 	return stdout.String(), nil
+}
+
+func (t *T) DisableServerLog() {
+	t.serverNoLog = true
 }
 
 // Run completes the configuration of test environment and starts the test server.
@@ -378,7 +390,9 @@ func (t *T) Run(waitListeners int) {
 		for scnr.Scan() {
 			line := scnr.Text()
 
-			t.Log("maddy:", line)
+			if !t.serverNoLog {
+				t.Log("maddy:", line)
+			}
 
 			if strings.HasPrefix(line, "server started") {
 				serverStarted <- true
@@ -515,13 +529,21 @@ func (t *T) ConnUnnamed(port uint16) Conn {
 		t.Fatal("Could not connect, is server listening?", err)
 	}
 
-	return Conn{
+	c := Conn{
 		T:            t,
 		WriteTimeout: 1 * time.Second,
 		ReadTimeout:  15 * time.Second,
 		Conn:         conn,
 		Scanner:      bufio.NewScanner(conn),
 	}
+
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, net.ErrClosed) {
+			t.Log("Conn close failed:", err)
+		}
+	})
+
+	return c
 }
 
 func (t *T) Conn(portName string) Conn {
@@ -531,6 +553,105 @@ func (t *T) Conn(portName string) Conn {
 	}
 
 	return t.ConnUnnamed(port)
+}
+
+func (t *T) NetConn(portName string) net.Conn {
+	port := t.ports[portName]
+	if port == 0 {
+		panic("tests: connection for the unused port name is requested")
+	}
+
+	c := t.ConnUnnamed(port)
+	return c.NetConn()
+}
+
+type UnilateralCollector struct {
+	Expunges              []uint32
+	Mailboxes             []*imapclient.UnilateralDataMailbox
+	Fetches               []*imapclient.FetchMessageData
+	Metadatas             []UnilateralMetadata
+	Lists                 []*imap.ListData
+	Statuses              []*imap.StatusData
+	NotificationOverflows int
+}
+
+type UnilateralMetadata struct {
+	Mailbox string
+	Entries []string
+}
+
+func (uc *UnilateralCollector) Reset() {
+	uc.Expunges = nil
+	uc.Mailboxes = nil
+	uc.Fetches = nil
+	uc.Metadatas = nil
+	uc.Lists = nil
+	uc.Statuses = nil
+	uc.NotificationOverflows = 0
+}
+
+func (uc *UnilateralCollector) OnExpunge(num uint32) {
+	uc.Expunges = append(uc.Expunges, num)
+}
+
+func (uc *UnilateralCollector) OnMailbox(data *imapclient.UnilateralDataMailbox) {
+	uc.Mailboxes = append(uc.Mailboxes, data)
+}
+
+func (uc *UnilateralCollector) OnFetch(msg *imapclient.FetchMessageData) {
+	uc.Fetches = append(uc.Fetches, msg)
+}
+
+func (uc *UnilateralCollector) OnMetadata(mailbox string, entries []string) {
+	uc.Metadatas = append(uc.Metadatas, UnilateralMetadata{
+		Mailbox: mailbox,
+		Entries: entries,
+	})
+}
+
+func (uc *UnilateralCollector) OnList(data *imap.ListData) {
+	uc.Lists = append(uc.Lists, data)
+}
+
+func (uc *UnilateralCollector) OnStatus(data *imap.StatusData) {
+	uc.Statuses = append(uc.Statuses, data)
+}
+
+func (uc *UnilateralCollector) OnNotificationOverflow() {
+	uc.NotificationOverflows++
+}
+
+func (t *T) IMAP(portName string) (*imapclient.Client, *UnilateralCollector) {
+	conn := t.NetConn(portName)
+	uc := &UnilateralCollector{}
+	cl := imapclient.New(conn, &imapclient.Options{
+		UnilateralDataHandler: &imapclient.UnilateralDataHandler{
+			Expunge:              uc.OnExpunge,
+			Mailbox:              uc.OnMailbox,
+			Fetch:                uc.OnFetch,
+			Metadata:             uc.OnMetadata,
+			List:                 uc.OnList,
+			Status:               uc.OnStatus,
+			NotificationOverflow: uc.OnNotificationOverflow,
+		},
+	})
+	t.Cleanup(func() {
+		if err := cl.Close(); err != nil {
+			t.Log("IMAP close failed:", err)
+		}
+	})
+	return cl, uc
+}
+
+func (t *T) SMTP(portName string) *smtp.Client {
+	conn := t.NetConn(portName)
+	cl := smtp.NewClient(conn)
+	t.Cleanup(func() {
+		if err := cl.Close(); err != nil {
+			t.Log("SMTP close failed:", err)
+		}
+	})
+	return cl
 }
 
 func (t *T) Subtest(name string, f func(t *T)) {
@@ -547,4 +668,5 @@ func init() {
 	flag.BoolVar(&DebugLog, "integration.debug", false, "pass -debug to maddy executable")
 	flag.BoolVar(&NoFDSharing, "integration.no-fd-sharing", false, "do not use FD sharing to reserve test ports")
 	flag.BoolVar(&ReleaseBuild, "integration.release", false, "executable is a release build without debugflags")
+	flag.IntVar(&DelaySeconds, "integration.delay", 0, "pass -debug.delay N to the server executable")
 }

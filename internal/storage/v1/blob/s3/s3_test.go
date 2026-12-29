@@ -6,7 +6,7 @@ import (
 
 	"github.com/foxcpp/maddy/framework/config"
 	"github.com/foxcpp/maddy/framework/module"
-	"github.com/foxcpp/maddy/internal/storage/blob"
+	"github.com/foxcpp/maddy/internal/storage/v1/blob"
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
 )
@@ -18,7 +18,7 @@ func TestFS(t *testing.T) {
 		ts      *httptest.Server
 	)
 
-	blob.TestStore(t, func() module.BlobStore {
+	blobv1.TestStore(t, func() module.BlobStore {
 		backend = s3mem.New()
 		faker = gofakes3.New(backend)
 		ts = httptest.NewServer(faker.Server())

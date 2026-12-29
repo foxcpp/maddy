@@ -266,8 +266,12 @@ func (l *Logger) logNameOverwrite(loggerName string, debug bool, s string) {
 }
 
 func (l *Logger) Sublogger(name string) *Logger {
-	if l.Name != "" && name != "" {
-		name = l.Name + "/" + name
+	if l.Name != "" {
+		if name != "" {
+			name = l.Name + ": " + name
+		} else {
+			name = l.Name
+		}
 	}
 	return &Logger{
 		Parent: l,

@@ -1,3 +1,5 @@
+//go:build !no_imap1
+
 /*
 Maddy Mail Server - Composable all-in-one email server.
 Copyright © 2019-2020 Max Mazurov <fox.cpp@disroot.org>, Maddy Mail Server contributors
@@ -42,6 +44,7 @@ import (
 	"github.com/emersion/go-imap/backend"
 	mess "github.com/foxcpp/go-imap-mess"
 	imapsql "github.com/foxcpp/go-imap-sql"
+	"github.com/foxcpp/go-imap-sql/imap2"
 	"github.com/foxcpp/maddy/framework/config"
 	modconfig "github.com/foxcpp/maddy/framework/config/module"
 	"github.com/foxcpp/maddy/framework/container"
@@ -58,10 +61,11 @@ import (
 	_ "github.com/lib/pq"
 )
 
-const modName = "storage.imapsql"
+const modName = "storage.v1.imapsql"
 
 type Storage struct {
 	Back     *imapsql.Backend
+	Back2    *imap2.Backend
 	instName string
 	log      *log.Logger
 
@@ -129,17 +133,17 @@ func (store *Storage) Configure(inlineArgs []string, cfg *config.Map) error {
 	cfg.StringList("dsn", false, false, store.dsn, &dsn)
 	cfg.Callback("fsstore", func(m *config.Map, node config.Node) error {
 		store.log.Msg("'fsstore' directive is deprecated, use 'msg_store fs' instead")
-		return modconfig.ModuleFromNode("storage.blob", append([]string{"fs"}, node.Args...),
+		return modconfig.ModuleFromNode("storage.v1.blob", append([]string{"fs"}, node.Args...),
 			node, m.Globals, &blobStore)
 	})
-	cfg.Custom("msg_store", false, false, func() (interface{}, error) {
+	cfg.Custom("msg_store", false, false, func() (any, error) {
 		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", []string{"fs", "messages"},
+		err := modconfig.ModuleFromNode("storage.v1.blob", []string{"fs", "messages"},
 			config.Node{}, nil, &store)
 		return store, err
-	}, func(m *config.Map, node config.Node) (interface{}, error) {
+	}, func(m *config.Map, node config.Node) (any, error) {
 		var store module.BlobStore
-		err := modconfig.ModuleFromNode("storage.blob", node.Args,
+		err := modconfig.ModuleFromNode("storage.v1.blob", node.Args,
 			node, m.Globals, &store)
 		return store, err
 	}, &blobStore)
@@ -297,6 +301,9 @@ func (store *Storage) Start() error {
 	if err != nil {
 		return fmt.Errorf("imapsql: %s", err)
 	}
+
+	store.Back2 = imap2.New(store.Back)
+
 	return nil
 }
 
@@ -460,6 +467,7 @@ func (store *Storage) SupportedThreadAlgorithms() []sortthread.ThreadAlgorithm {
 }
 
 func init() {
-	modules.Register("storage.imapsql", New)
+	modules.RegisterDeprecated("storage.imapsql", modName, New)
+	modules.Register(modName, New)
 	modules.Register("target.imapsql", New)
 }

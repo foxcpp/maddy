@@ -1,7 +1,6 @@
 //go:build cgo && !no_sqlite3
-// +build cgo,!no_sqlite3
 
-package blob
+package blobv1
 
 import (
 	"math/rand"
@@ -10,7 +9,7 @@ import (
 	backendtests "github.com/foxcpp/go-imap-backend-tests"
 	imapsql "github.com/foxcpp/go-imap-sql"
 	"github.com/foxcpp/maddy/framework/module"
-	imapsql2 "github.com/foxcpp/maddy/internal/storage/imapsql"
+	imapsql2 "github.com/foxcpp/maddy/internal/storage/v1/imapsql"
 	"github.com/foxcpp/maddy/internal/testutils"
 )
 

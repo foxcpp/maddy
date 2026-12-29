@@ -248,7 +248,7 @@ described here).
 After registering the user credentials, you also need to create a local
 storage account:
 ```
-$ maddy imap-acct create postmaster@example.org
+$ maddy storage accounts create postmaster@example.org
 ```
 
 Note: to run `maddy` CLI commands, your user should be in the `maddy`

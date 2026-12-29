@@ -15,8 +15,12 @@ const (
 	EnvListenFDName = "LISTEN_FDNAMES"
 )
 
-func ListenFD(fd uint) (net.Listener, error) {
-	file := os.NewFile(uintptr(fd), strconv.FormatUint(uint64(fd), 10))
+func ListenFD(fd uintptr) (net.Listener, error) {
+	if err := setNonBlocking(fd); err != nil {
+		return nil, err
+	}
+
+	file := os.NewFile(fd, strconv.FormatUint(uint64(fd), 10))
 	defer func() {
 		if err := file.Close(); err != nil {
 			panic(err)
@@ -53,11 +57,5 @@ func ListenFDName(name string) (net.Listener, error) {
 		return nil, fmt.Errorf("name %s not found in $LISTEN_FDNAMES", name)
 	}
 
-	file := os.NewFile(fd, name)
-	defer func() {
-		if err := file.Close(); err != nil {
-			panic(err)
-		}
-	}()
-	return net.FileListener(file)
+	return ListenFD(fd)
 }
