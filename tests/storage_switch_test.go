@@ -1,4 +1,4 @@
-//go:build !no_imap1
+//go:build !no_imap1 && integration
 
 package tests_test
 
