@@ -215,7 +215,17 @@ func (c *Conn) SMTPPlainAuth(username, password string, expectOk bool) {
 	}
 }
 
+func (c *Conn) LMTPNegotiation(ourName string, requireExts, blacklistExts []string) {
+	c.T.Helper()
+	c.smtpNegotiation(true, ourName, requireExts, blacklistExts)
+}
+
 func (c *Conn) SMTPNegotation(ourName string, requireExts, blacklistExts []string) {
+	c.T.Helper()
+	c.smtpNegotiation(false, ourName, requireExts, blacklistExts)
+}
+
+func (c *Conn) smtpNegotiation(lmtp bool, ourName string, requireExts, blacklistExts []string) {
 	c.T.Helper()
 
 	needCapsMap := make(map[string]bool)
@@ -227,7 +237,11 @@ func (c *Conn) SMTPNegotation(ourName string, requireExts, blacklistExts []strin
 		blacklistCapsMap[ext] = false
 	}
 
-	c.Writeln("EHLO " + ourName)
+	if lmtp {
+		c.Writeln("LHLO " + ourName)
+	} else {
+		c.Writeln("EHLO " + ourName)
+	}
 
 	// Consume the first line from socket, it is either initial greeting (sent
 	// before we sent EHLO) or the EHLO reply in case of re-negotiation after
