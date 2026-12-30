@@ -13,6 +13,7 @@ type deferredTx struct {
 
 	mailOk bool
 
+	hasFrom  bool
 	mailFrom string
 	opts     *smtp.MailOptions
 	mailErr  error
@@ -26,15 +27,16 @@ func (tx *deferredTx) ID() string {
 	return tx.tx.ID()
 }
 
-func (tx *deferredTx) Mail(ctx context.Context, from string, opts *smtp.MailOptions) error {
+func (tx *deferredTx) Mail(_ context.Context, from string, opts *smtp.MailOptions) error {
 	tx.mailFrom = from
 	tx.opts = opts
+	tx.hasFrom = true
 
 	return nil
 }
 
 func (tx *deferredTx) Rcpt(ctx context.Context, to string, opts *smtp.RcptOptions) error {
-	if tx.mailFrom == "" {
+	if !tx.hasFrom {
 		panic("Rcpt called before successful Mail")
 	}
 
