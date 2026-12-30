@@ -33,6 +33,7 @@ import (
 	"io"
 	"net"
 	"runtime/trace"
+	"strings"
 	"time"
 
 	"github.com/emersion/go-message/textproto"
@@ -323,6 +324,24 @@ func (d *delivery) BodyStream(ctx context.Context, header textproto.Header, body
 	return d.u.moduleError(err)
 }
 
+func stripLMTPRcpt(status string) string {
+	// This is slightly naive and may fail with some intricate address
+	// escaping.
+
+	if len(status) == 0 {
+		return status
+	}
+	if status[0] != '<' {
+		return status
+	}
+	_, after, ok := strings.Cut(status, ">")
+	if !ok {
+		return status
+	}
+
+	return strings.TrimSpace(after)
+}
+
 func (d *lmtpDelivery) BodyNonAtomic(ctx context.Context, sc module.StatusCollector, header textproto.Header, body buffer.Buffer) {
 	r, err := body.Open()
 	if err != nil {
@@ -342,6 +361,8 @@ func (d *lmtpDelivery) BodyNonAtomic(ctx context.Context, sc module.StatusCollec
 		if err == nil {
 			sc.SetStatus(rcpt, nil)
 		} else {
+			err.Message = stripLMTPRcpt(err.Message)
+
 			sc.SetStatus(rcpt, &exterrors.SMTPError{
 				Code:         err.Code,
 				EnhancedCode: exterrors.EnhancedCode(err.EnhancedCode),
