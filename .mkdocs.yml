@@ -59,6 +59,7 @@ nav:
           - reference/table/regexp.md
           - reference/table/file.md
           - reference/table/sql_query.md
+          - reference/table/sql_table.md
           - reference/table/chain.md
           - reference/table/email_localpart.md
           - reference/table/email_with_domain.md
