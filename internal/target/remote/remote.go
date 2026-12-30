@@ -114,9 +114,7 @@ func (rt *Target) Configure(inlineArgs []string, cfg *config.Map) error {
 	cfg.String("local_ip", false, false, "", &rt.localIP)
 	cfg.Bool("force_ipv4", false, false, &rt.ipv4)
 	cfg.Bool("debug", true, false, &rt.log.Debug)
-	cfg.Custom("tls_client", true, false, func() (interface{}, error) {
-		return &tls.Config{}, nil
-	}, tls2.TLSClientBlock, &rt.tlsConfig)
+	tls2.TLSClientConfig(cfg, &rt.tlsConfig)
 	cfg.Custom("mx_auth", false, false, func() (interface{}, error) {
 		// Default is "no policies" to follow the principles of explicit
 		// configuration (if it is not requested - it is not done).

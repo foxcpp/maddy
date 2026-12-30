@@ -95,7 +95,7 @@ func (endp *Endpoint) Configure(_ []string, cfg *config.Map) error {
 	})
 	cfg.Bool("sasl_login", false, false, &endp.saslAuth.EnableLogin)
 	cfg.Custom("storage", false, true, nil, modconfig.StorageDirective, &endp.Store)
-	cfg.Custom("tls", true, true, nil, tls2.TLSDirective, &endp.tlsConfig)
+	tls2.TLSServerConfig(cfg, &endp.tlsConfig)
 	cfg.Custom("proxy_protocol", false, false, nil, proxy_protocol.ProxyProtocolDirective, &endp.proxyProtocol)
 	cfg.Bool("insecure_auth", false, false, &insecureAuth)
 	cfg.Bool("io_debug", false, false, &ioDebug)

@@ -98,9 +98,7 @@ func (c *Check) Configure(inlineArgs []string, cfg *config.Map) error {
 		flags     []string
 	)
 
-	cfg.Custom("tls_client", true, false, func() (interface{}, error) {
-		return &tls.Config{}, nil
-	}, tls2.TLSClientBlock, &tlsConfig)
+	tls2.TLSClientConfig(cfg, &tlsConfig)
 	cfg.String("api_path", false, false, c.apiPath, &c.apiPath)
 	cfg.String("settings_id", false, false, "", &c.settingsID)
 	cfg.String("tag", false, false, "maddy", &c.tag)

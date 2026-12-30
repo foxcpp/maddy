@@ -28,7 +28,17 @@ import (
 	"github.com/foxcpp/maddy/framework/log"
 )
 
-func TLSClientBlock(_ *config.Map, node config.Node) (interface{}, error) {
+func TLSClientConfig(cfg *config.Map, out **tls.Config) {
+	cfg.Custom("tls_client", true, false, TLSClientDefault, TLSClientBlock, out)
+}
+
+func TLSClientDefault() (any, error) {
+	// Load tls_client with empty block to make sure missing tls_client matches tls_client {} include
+	// sub-directive defaults.
+	return TLSClientBlock(config.NewMap(nil, config.Node{}), config.Node{})
+}
+
+func TLSClientBlock(_ *config.Map, node config.Node) (any, error) {
 	cfg := tls.Config{}
 
 	childM := config.NewMap(nil, node)

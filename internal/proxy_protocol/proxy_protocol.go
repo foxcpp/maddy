@@ -25,7 +25,7 @@ func ProxyProtocolDirective(_ *config.Map, node config.Node) (interface{}, error
 	childM := config.NewMap(nil, node)
 
 	childM.StringList("trust", false, false, nil, &trustList)
-	childM.Custom("tls", true, false, nil, tls2.TLSDirective, &p.tlsConfig)
+	childM.Custom("tls", false, false, nil, tls2.TLSDirective, &p.tlsConfig)
 
 	if _, err := childM.Process(); err != nil {
 		return nil, err

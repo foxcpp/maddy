@@ -46,6 +46,10 @@ func (cfg *TLSConfig) Get() (*tls.Config, error) {
 	return tlsCfg, nil
 }
 
+func TLSServerConfig(cfg *config.Map, out **tls.Config) {
+	cfg.Custom("tls", true, true, nil, TLSDirective, out)
+}
+
 // TLSDirective reads the TLS configuration and adds the reload handler to
 // reread certificates on SIGUSR2.
 //
