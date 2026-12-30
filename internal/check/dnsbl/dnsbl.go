@@ -349,6 +349,11 @@ func (bl *DNSBL) checkList(ctx context.Context, list List, ip net.IP, ehlo, mail
 }
 
 func (bl *DNSBL) checkLists(ctx context.Context, ip net.IP, ehlo, mailFrom string) module.CheckResult {
+	if ip.IsLoopback() {
+		bl.log.Msg("loopback client, skipping DNSBL checks")
+		return module.CheckResult{}
+	}
+
 	var (
 		eg = errgroup.Group{}
 
