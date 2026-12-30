@@ -384,6 +384,8 @@ func (endp *Endpoint) setupListeners(addresses []config.Endpoint) error {
 func (endp *Endpoint) NewSession(conn *smtp.Conn) (smtp.Session, error) {
 	sess := endp.newSession(conn)
 
+	endp.sessionCnt.Add(1)
+
 	// Executed before authentication and session initialization.
 	if err := endp.pipeline.RunEarlyChecks(context.TODO(), &sess.connState); err != nil {
 		if err := sess.Logout(); err != nil {
@@ -391,8 +393,6 @@ func (endp *Endpoint) NewSession(conn *smtp.Conn) (smtp.Session, error) {
 		}
 		return nil, endp.wrapErr("", true, "EHLO", err)
 	}
-
-	endp.sessionCnt.Add(1)
 
 	return sess, nil
 }
