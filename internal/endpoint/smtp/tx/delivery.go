@@ -90,12 +90,13 @@ func (tx *deliveryTx) Data(ctx context.Context, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-
-	if err := tx.commitBody(ctx, header, bodyBuffer); err != nil {
+	defer func() {
 		if err := bodyBuffer.Remove(); err != nil {
 			tx.log.Error("body buffer remove failed", err)
 		}
+	}()
 
+	if err := tx.commitBody(ctx, header, bodyBuffer); err != nil {
 		return err
 	}
 
@@ -115,6 +116,11 @@ func (tx *deliveryTx) LMTPData(ctx context.Context, r io.Reader, sc smtp.StatusC
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if err := bodyBuffer.Remove(); err != nil {
+			tx.log.Error("body buffer remove failed", err)
+		}
+	}()
 
 	pd, ok := tx.d.(module.PartialDelivery)
 	if !ok {
@@ -128,6 +134,11 @@ func (tx *deliveryTx) LMTPData(ctx context.Context, r io.Reader, sc smtp.StatusC
 	if err := tx.d.Commit(ctx); err != nil {
 		return err
 	}
+
+	for rcpt, rcptStatus := range status.m {
+		sc.SetStatus(rcpt, rcptStatus)
+	}
+
 	tx.committed = true
 
 	return nil
