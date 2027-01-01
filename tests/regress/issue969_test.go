@@ -1,3 +1,5 @@
+//go:build integration
+
 package tests_test
 
 import (
@@ -20,7 +22,7 @@ func TestIssue969_EmptyMailFrom(tt *testing.T) {
 	t.Port("smtp")
 
 	be, s := testutils.SMTPServer(tt, "127.0.0.1:0")
-	defer s.Close()
+	defer s.Close() // nolint:errcheck
 	t.Env("TEST_TARGET_PORT=" + strconv.Itoa(int(testutils.EffectiveSMTPServerPort(tt, s))))
 
 	t.Config(`
@@ -36,7 +38,7 @@ func TestIssue969_EmptyMailFrom(tt *testing.T) {
 	defer t.Close()
 
 	c := t.Conn("smtp")
-	defer c.Close()
+	defer c.Close() // nolint:errcheck
 	c.SMTPNegotation("client.maddy.test", nil, nil)
 	c.Writeln("MAIL FROM:<>")
 	c.ExpectPattern("250 *")
@@ -74,7 +76,7 @@ func TestIssue969_LMTPStatuses(tt *testing.T) {
 	be, s := testutils.SMTPServer(tt, "127.0.0.1:0", func(server *smtp.Server) {
 		server.LMTP = true
 	})
-	defer s.Close()
+	defer s.Close() // nolint:errcheck
 	be.LMTPDataErr = []error{
 		&smtp.SMTPError{
 			Code:         501,
@@ -101,7 +103,7 @@ func TestIssue969_LMTPStatuses(tt *testing.T) {
 	defer t.Close()
 
 	c := t.Conn("lmtp")
-	defer c.Close()
+	defer c.Close() // nolint:errcheck
 	c.LMTPNegotiation("client.maddy.test", nil, nil)
 	c.Writeln("MAIL FROM:<from@maddy.test>")
 	c.ExpectPattern("250 *")
@@ -140,7 +142,7 @@ func TestIssue969_BufferCleanup(tt *testing.T) {
 	t.Port("smtp")
 
 	be, s := testutils.SMTPServer(tt, "127.0.0.1:0")
-	defer s.Close()
+	defer s.Close() // nolint:errcheck
 
 	bufferDir := t.TempDir()
 	t.Env("TEST_TARGET_PORT=" + strconv.Itoa(int(testutils.EffectiveSMTPServerPort(tt, s))))
@@ -160,7 +162,7 @@ func TestIssue969_BufferCleanup(tt *testing.T) {
 	defer t.Close()
 
 	c := t.Conn("smtp")
-	defer c.Close()
+	defer c.Close() // nolint:errcheck
 	c.SMTPNegotation("client.maddy.test", nil, nil)
 	c.Writeln("MAIL FROM:<from@maddy.test>")
 	c.ExpectPattern("250 *")
@@ -186,5 +188,5 @@ func TestIssue969_BufferCleanup(tt *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	require.Len(t, bufferDirContents, 0, "buffer directory is not empty")
+	require.Empty(t, bufferDirContents, "buffer directory is not empty")
 }
