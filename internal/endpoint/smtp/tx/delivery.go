@@ -77,6 +77,10 @@ func (tx *deliveryTx) commitBody(ctx context.Context, header textproto.Header, b
 		return fmt.Errorf("body: %w", err)
 	}
 
+	return tx.commit(ctx)
+}
+
+func (tx *deliveryTx) commit(ctx context.Context) error {
 	if err := tx.d.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
@@ -86,7 +90,19 @@ func (tx *deliveryTx) commitBody(ctx context.Context, header textproto.Header, b
 }
 
 func (tx *deliveryTx) Data(ctx context.Context, r io.Reader) error {
-	header, bodyBuffer, err := tx.prepareBody(ctx, r)
+	header, body, err := tx.readHeader(r)
+	if err != nil {
+		return err
+	}
+
+	if sd, ok := tx.d.(module.StreamingDelivery); ok && sd.CanStreamBody() {
+		if err := sd.BodyStream(ctx, header, body); err != nil {
+			return fmt.Errorf("body: %w", err)
+		}
+		return tx.commit(ctx)
+	}
+
+	bodyBuffer, err := tx.bufferBody(body)
 	if err != nil {
 		return err
 	}
@@ -153,6 +169,20 @@ func (tx *deliveryTx) Close() error {
 }
 
 func (tx *deliveryTx) prepareBody(_ context.Context, r io.Reader) (textproto.Header, buffer.Buffer, error) {
+	header, body, err := tx.readHeader(r)
+	if err != nil {
+		return textproto.Header{}, nil, err
+	}
+
+	buf, err := tx.bufferBody(body)
+	if err != nil {
+		return textproto.Header{}, nil, err
+	}
+
+	return header, buf, nil
+}
+
+func (tx *deliveryTx) readHeader(r io.Reader) (textproto.Header, io.Reader, error) {
 	limitr := limitReader(r, tx.cfg.MaxHeaderBytes, &exterrors.SMTPError{
 		Code:         552,
 		EnhancedCode: exterrors.EnhancedCode{5, 3, 4},
@@ -179,12 +209,16 @@ func (tx *deliveryTx) prepareBody(_ context.Context, r io.Reader) (textproto.Hea
 	// the header size check is done. The message size will be checked by go-smtp
 	limitr.Enabled = false
 
-	buf, err := tx.cfg.BufferFunc(bufr)
+	return header, bufr, nil
+}
+
+func (tx *deliveryTx) bufferBody(body io.Reader) (buffer.Buffer, error) {
+	buf, err := tx.cfg.BufferFunc(body)
 	if err != nil {
-		return textproto.Header{}, nil, fmt.Errorf("I/O error while writing buffer: %w", err)
+		return nil, fmt.Errorf("I/O error while writing buffer: %w", err)
 	}
 
-	return header, buf, nil
+	return buf, nil
 }
 
 func (tx *deliveryTx) checkRoutingLoops(header textproto.Header) error {
